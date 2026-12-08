@@ -1,0 +1,54 @@
+name: eventpulse
+description: "EventPulse — Event Management and Smart Ticketing Platform (Flutter, Supabase, FCM)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # State management
+  flutter_riverpod: ^2.5.1
+
+  # Navigation
+  go_router: ^14.2.0
+
+  # Backend — Supabase (Auth, PostgreSQL, Storage, Edge Functions, Realtime)
+  supabase_flutter: ^2.8.0
+
+  # Push notifications
+  firebase_core: ^3.6.0
+  firebase_messaging: ^15.1.3
+
+  # UI / design system
+  google_fonts: ^6.2.1
+  cached_network_image: ^3.4.1
+
+  # QR tickets + scanning
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^5.2.3
+
+  # Media / sharing / calendar
+  image_picker: ^1.1.2
+  share_plus: ^10.1.2
+  add_to_calendar: ^3.0.1
+  url_launcher: ^6.3.1
+
+  # Utilities
+  intl: ^0.19.0
+  connectivity_plus: ^6.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

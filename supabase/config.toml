@@ -1,0 +1,17 @@
+# EventPulse — Supabase CLI config (optional; dashboard setup works too)
+project_id = "eventpulse"
+
+[api]
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+site_url = "eventpulse://"
+additional_redirect_urls = ["eventpulse://reset-password"]
+enable_signup = true

@@ -1,0 +1,90 @@
+import 'package:eventpulse/models/app_event.dart';
+import 'package:eventpulse/models/enums.dart';
+import 'package:eventpulse/models/user_profile.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('UserProfile.fromJson', () {
+    test('parses a full profile row', () {
+      final profile = UserProfile.fromJson({
+        'id': 'u1',
+        'email': 'a@example.com',
+        'full_name': 'Test User',
+        'phone': '+920000000000',
+        'role': 'organizer',
+        'account_status': 'active',
+        'organization_name': 'Org',
+      });
+      expect(profile.role, UserRole.organizer);
+      expect(profile.isOrganizer, isTrue);
+      expect(profile.initials, 'TU');
+    });
+
+    test('defaults unknown role to attendee', () {
+      final profile = UserProfile.fromJson({
+        'id': 'u2',
+        'email': 'b@example.com',
+        'full_name': 'B',
+        'phone': '0300',
+        'role': 'something-else',
+        'account_status': 'active',
+      });
+      expect(profile.role, UserRole.attendee);
+    });
+  });
+
+  group('AppEvent', () {
+    test('computes seats left and full state', () {
+      final event = AppEvent(
+        id: 'e1',
+        organizerId: 'o1',
+        title: 'T',
+        description: 'D',
+        categoryId: 'c1',
+        date: DateTime(2026, 12, 20),
+        startTime: DateTime(2026, 12, 20, 10),
+        endTime: DateTime(2026, 12, 20, 12),
+        venue: 'Hall',
+        capacity: 100,
+        status: EventStatus.approved,
+        registrationCount: 100,
+      );
+      expect(event.seatsLeft, 0);
+      expect(event.isFull, isTrue);
+    });
+
+    test('parses joined category and organizer names', () {
+      final event = AppEvent.fromJson({
+        'id': 'e2',
+        'organizer_id': 'o1',
+        'title': 'Conf',
+        'description': 'Desc',
+        'category_id': 'c1',
+        'event_date': '2026-12-20',
+        'start_time': '2026-12-20T10:00:00Z',
+        'end_time': '2026-12-20T12:00:00Z',
+        'venue': 'Hall A',
+        'capacity': 50,
+        'status': 'approved',
+        'categories': {'name': 'Conference'},
+        'profiles': {'full_name': 'Org Name'},
+      });
+      expect(event.categoryName, 'Conference');
+      expect(event.organizerName, 'Org Name');
+      expect(event.status, EventStatus.approved);
+    });
+  });
+
+  group('Enums', () {
+    test('round-trip event status values', () {
+      for (final status in EventStatus.values) {
+        expect(EventStatusX.fromValue(status.value), status);
+      }
+    });
+
+    test('unknown values fall back safely', () {
+      expect(EventStatusX.fromValue('nope'), EventStatus.draft);
+      expect(UserRoleX.fromValue(null), UserRole.attendee);
+    });
+  });
+}

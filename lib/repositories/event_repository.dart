@@ -1,0 +1,123 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/config/app_config.dart';
+import '../models/app_event.dart';
+import '../models/category.dart';
+import '../models/enums.dart';
+import 'base_repository.dart';
+
+/// Event CRUD + discovery (FR-EVT-*, FR-REG-01..04).
+class EventRepository extends BaseRepository {
+  static const String _selectWithJoins =
+      '*, categories(name), profiles!events_organizer_id_fkey(full_name)';
+
+  /// Approved upcoming events for attendee discovery (FR-REG-01).
+  Future<List<AppEvent>> listApproved({
+    String? search,
+    String? categoryId,
+  }) async {
+    var query = client
+        .from('events')
+        .select(_selectWithJoins)
+        .eq('status', EventStatus.approved.value)
+        .gte('event_date', DateTime.now().toIso8601String())
+        .order('event_date', ascending: true);
+
+    if (categoryId != null && categoryId.isNotEmpty) {
+      query = query.eq('category_id', categoryId);
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final q = search.trim();
+      query = query.or('title.ilike.%$q%,description.ilike.%$q%,venue.ilike.%$q%');
+    }
+    final rows = await query.limit(100);
+    return rows.map(AppEvent.fromJson).toList();
+  }
+
+  Future<AppEvent> getById(String eventId) async {
+    final row = await client
+        .from('events')
+        .select(_selectWithJoins)
+        .eq('id', eventId)
+        .single();
+    return AppEvent.fromJson(row);
+  }
+
+  /// Organizer's own events (FR-EVT-05/06).
+  Future<List<AppEvent>> listMine(String organizerId) async {
+    final rows = await client
+        .from('events')
+        .select(_selectWithJoins)
+        .eq('organizer_id', organizerId)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return rows.map(AppEvent.fromJson).toList();
+  }
+
+  Future<AppEvent> create(AppEvent event) async {
+    final row = await client
+        .from('events')
+        .insert(event.toJson())
+        .select(_selectWithJoins)
+        .single();
+    return AppEvent.fromJson(row);
+  }
+
+  Future<void> update(AppEvent event) async {
+    await client
+        .from('events')
+        .update(event.toJson())
+        .eq('id', event.id);
+  }
+
+  /// Draft/Rejected → Pending Review (UC-01, UC-02).
+  /// Validates completeness server-side via the `submit_event_for_review`
+  /// RPC so a half-filled event can never be published for review.
+  Future<void> submitForReview(String eventId) async {
+    await client.rpc('submit_event_for_review', params: {'p_event_id': eventId});
+  }
+
+  /// Authorized cancel: invalidates tickets + notifies (FR-EVT-13/14).
+  Future<void> cancel(String eventId) async {
+    await client.rpc('cancel_event', params: {'p_event_id': eventId});
+  }
+
+  /// Uploads a poster to Supabase Storage and returns its public URL.
+  /// Unapproved-event posters are served via signed URLs in production
+  /// (NFR-PRV-03) — see README storage policy.
+  Future<String> uploadPoster({
+    required String eventId,
+    required List<int> bytes,
+    required String contentType,
+    required String extension,
+  }) async {
+    final path = '$eventId/poster.$extension';
+    await client.storage.from(AppConfig.posterBucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+    return client.storage.from(AppConfig.posterBucket).getPublicUrl(path);
+  }
+
+  /// Admin review queue (FR-ADM-02).
+  Future<List<AppEvent>> listByStatus(EventStatus status) async {
+    final rows = await client
+        .from('events')
+        .select(_selectWithJoins)
+        .eq('status', status.value)
+        .order('created_at', ascending: true)
+        .limit(100);
+    return rows.map(AppEvent.fromJson).toList();
+  }
+
+  Future<List<Category>> listCategories({bool activeOnly = true}) async {
+    var query = client.from('categories').select();
+    if (activeOnly) query = query.eq('is_active', true);
+    final rows = await query.order('name', ascending: true);
+    return rows.map(Category.fromJson).toList();
+  }
+}

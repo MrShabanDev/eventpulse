@@ -1,0 +1,147 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/app_event.dart';
+import '../models/category.dart';
+import '../models/enums.dart';
+import '../repositories/admin_repository.dart';
+import '../repositories/category_repository.dart';
+import '../repositories/event_repository.dart';
+import '../repositories/feedback_repository.dart';
+import '../repositories/notification_repository.dart';
+import '../repositories/registration_repository.dart';
+import '../repositories/report_repository.dart';
+import '../repositories/seat_request_repository.dart';
+import '../repositories/ticket_repository.dart';
+import '../repositories/volunteer_repository.dart';
+import 'auth_provider.dart';
+
+// ---------------------------------------------------------------------------
+// Repository providers
+// ---------------------------------------------------------------------------
+
+final eventRepositoryProvider = Provider<EventRepository>(
+  (ref) => EventRepository(),
+);
+final registrationRepositoryProvider = Provider<RegistrationRepository>(
+  (ref) => RegistrationRepository(),
+);
+final ticketRepositoryProvider = Provider<TicketRepository>(
+  (ref) => TicketRepository(),
+);
+final volunteerRepositoryProvider = Provider<VolunteerRepository>(
+  (ref) => VolunteerRepository(),
+);
+final notificationRepositoryProvider = Provider<NotificationRepository>(
+  (ref) => NotificationRepository(),
+);
+final feedbackRepositoryProvider = Provider<FeedbackRepository>(
+  (ref) => FeedbackRepository(),
+);
+final adminRepositoryProvider = Provider<AdminRepository>(
+  (ref) => AdminRepository(),
+);
+final categoryRepositoryProvider = Provider<CategoryRepository>(
+  (ref) => CategoryRepository(),
+);
+final reportRepositoryProvider = Provider<ReportRepository>(
+  (ref) => ReportRepository(),
+);
+final seatRequestRepositoryProvider = Provider<SeatRequestRepository>(
+  (ref) => SeatRequestRepository(),
+);
+
+// ---------------------------------------------------------------------------
+// UI state (search / filters / tabs)
+// ---------------------------------------------------------------------------
+
+final searchQueryProvider = StateProvider<String>((ref) => '');
+final selectedCategoryProvider = StateProvider<String?>((ref) => null);
+final bottomNavIndexProvider = StateProvider<int>((ref) => 0);
+
+// ---------------------------------------------------------------------------
+// Data providers
+// ---------------------------------------------------------------------------
+
+final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  return ref.watch(eventRepositoryProvider).listCategories();
+});
+
+final approvedEventsProvider = FutureProvider<List<AppEvent>>((ref) async {
+  final query = ref.watch(searchQueryProvider);
+  final categoryId = ref.watch(selectedCategoryProvider);
+  return ref.watch(eventRepositoryProvider).listApproved(
+        search: query.isEmpty ? null : query,
+        categoryId: categoryId,
+      );
+});
+
+final eventDetailProvider =
+    FutureProvider.family<AppEvent, String>((ref, eventId) async {
+  return ref.watch(eventRepositoryProvider).getById(eventId);
+});
+
+final myEventsProvider = FutureProvider<List<AppEvent>>((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return [];
+  return ref.watch(eventRepositoryProvider).listMine(user.id);
+});
+
+final myRegistrationsProvider = FutureProvider.autoDispose((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return [];
+  return ref.watch(registrationRepositoryProvider).myRegistrations(user.id);
+});
+
+final myTicketsProvider = FutureProvider.autoDispose((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return [];
+  return ref.watch(registrationRepositoryProvider).myTickets(user.id);
+});
+
+final notificationsProvider = FutureProvider.autoDispose((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return [];
+  return ref.watch(notificationRepositoryProvider).myNotifications(user.id);
+});
+
+final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return 0;
+  return ref.watch(notificationRepositoryProvider).unreadCount(user.id);
+});
+
+final myAssignmentsProvider = FutureProvider.autoDispose((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return [];
+  return ref.watch(volunteerRepositoryProvider).myAssignments(user.id);
+});
+
+final pendingReviewProvider = FutureProvider.autoDispose<List<AppEvent>>(
+  (ref) async {
+    return ref
+        .watch(eventRepositoryProvider)
+        .listByStatus(EventStatus.pendingReview);
+  },
+);
+
+final pendingSeatRequestsProvider = FutureProvider.autoDispose((ref) async {
+  return ref.watch(adminRepositoryProvider).pendingSeatRequests();
+});
+
+final openReportsProvider = FutureProvider.autoDispose((ref) async {
+  return ref.watch(reportRepositoryProvider).listOpen();
+});
+
+final allCategoriesProvider = FutureProvider.autoDispose<List<Category>>(
+  (ref) async {
+    return ref.watch(adminRepositoryProvider).allCategories();
+  },
+);
+
+final platformSettingsProvider = FutureProvider.autoDispose((ref) async {
+  return ref.watch(adminRepositoryProvider).listSettings();
+});
+
+final auditLogProvider = FutureProvider.autoDispose((ref) async {
+  return ref.watch(adminRepositoryProvider).auditLog();
+});
