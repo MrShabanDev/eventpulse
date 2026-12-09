@@ -12,6 +12,8 @@ import '../../providers/data_providers.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_text_field.dart';
 import '../../widgets/common/category_chip.dart';
+import '../../widgets/common/error_state.dart';
+import '../../widgets/common/loading_state.dart';
 import '../../widgets/common/section_header.dart';
 
 /// Additional-seat request (FR-SEA-01..04, UC-04).
@@ -31,6 +33,18 @@ class _SeatRequestScreenState extends ConsumerState<SeatRequestScreen> {
   final _reason = TextEditingController();
   int _quantity = 2;
   bool _submitting = false;
+  late Future<(bool, int)> _requestInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestInfo = _loadRequestInfo();
+  }
+
+  Future<(bool, int)> _loadRequestInfo() async {
+    final repository = ref.read(seatRequestRepositoryProvider);
+    return (await repository.hasPending(widget.eventId), await repository.maxSeatsAllowed());
+  }
 
   @override
   void dispose() {
@@ -66,12 +80,17 @@ class _SeatRequestScreenState extends ConsumerState<SeatRequestScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Request additional seats')),
-      body: FutureBuilder<bool>(
-        future: ref
-            .read(seatRequestRepositoryProvider)
-            .hasPending(widget.eventId),
+      body: FutureBuilder<(bool, int)>(
+        future: _requestInfo,
         builder: (context, snapshot) {
-          final hasPending = snapshot.data ?? false;
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const LoadingState(message: 'Checking request policy…');
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return ErrorState(message: ErrorMessages.friendly(snapshot.error ?? 'Unknown error'),
+              onRetry: () => setState(() => _requestInfo = _loadRequestInfo()));
+          }
+          final (hasPending, maxSeats) = snapshot.data!;
           return SingleChildScrollView(
             padding: const EdgeInsets.all(AppDimensions.lg),
             child: Form(
@@ -80,9 +99,8 @@ class _SeatRequestScreenState extends ConsumerState<SeatRequestScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Your event is at capacity. Request 2 or 3 extra '
-                    'seats — an administrator must approve before capacity '
-                    'changes.',
+                    'Your event is at capacity. Request ${maxSeats == 2 ? '2' : '2 or 3'} extra '
+                    'seats — an administrator must approve before capacity changes.',
                     style: AppTextStyles.bodyMedium,
                   ),
                   const VSpace(AppDimensions.lg),
@@ -96,7 +114,7 @@ class _SeatRequestScreenState extends ConsumerState<SeatRequestScreen> {
                         selected: _quantity == 2,
                         onTap: () => setState(() => _quantity = 2),
                       ),
-                      CategoryChip(
+                      if (maxSeats >= 3) CategoryChip(
                         label: '+3 seats',
                         selected: _quantity == 3,
                         onTap: () => setState(() => _quantity = 3),

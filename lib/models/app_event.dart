@@ -108,7 +108,7 @@ class AppEvent {
         'title': title,
         'description': description,
         'category_id': categoryId,
-        'event_date': date.toIso8601String(),
+        'event_date': date.toIso8601String().substring(0, 10),
         'start_time': startTime.toIso8601String(),
         'end_time': endTime.toIso8601String(),
         'venue': venue,

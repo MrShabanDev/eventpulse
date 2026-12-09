@@ -1055,10 +1055,16 @@ revoke insert, update, delete on public.event_reviews from public, anon, authent
 revoke update on public.notifications from public, anon, authenticated;
 grant update (is_read) on public.notifications to authenticated;
 
+create or replace function public.max_seats_allowed()
+returns integer language sql stable security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+  select case when (select value from public.platform_settings where key = 'max_seats_per_request') = '2' then 2 else 3 end;
+$$;
+
 drop policy if exists seat_requests_insert on public.seat_requests;
 create policy seat_requests_insert on public.seat_requests for insert with check (
   public.is_active_user() and organizer_id = auth.uid() and status = 'pending'
-  and decided_by is null and decided_at is null
+  and decided_by is null and decided_at is null and quantity <= public.max_seats_allowed()
   and exists (select 1 from public.events e where e.id = event_id
               and e.organizer_id = auth.uid() and e.status = 'approved'
               and e.registration_count >= e.capacity)
@@ -1402,6 +1408,81 @@ revoke all on function public.lookup_volunteer(uuid,text), public.event_voluntee
   from public, anon;
 grant execute on function public.lookup_volunteer(uuid,text), public.event_volunteer_list(uuid), public.event_feedback_list(uuid)
   to authenticated;
+
+-- Reject invalid platform settings regardless of client-side validation.
+create or replace function public.validate_platform_setting()
+returns trigger language plpgsql set search_path = pg_catalog, public, extensions, pg_temp as $$
+begin
+  if new.key in ('registration_open','feedback_enabled') then
+    if new.value not in ('true','false') then raise exception 'setting must be true or false'; end if;
+  elsif new.key = 'max_seats_per_request' then
+    if new.value not in ('2','3') then raise exception 'maximum seats must be 2 or 3'; end if;
+  elsif new.key = 'reminder_hours_before' then
+    if new.value !~ '^[0-9]+$' or length(new.value) > 3 then raise exception 'reminder hours must be between 1 and 720'; end if;
+    if new.value::integer < 1 or new.value::integer > 720 then raise exception 'reminder hours must be between 1 and 720'; end if;
+  else raise exception 'unknown platform setting';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists eventpulse_validate_setting on public.platform_settings;
+create trigger eventpulse_validate_setting before insert or update on public.platform_settings
+  for each row execute function public.validate_platform_setting();
+
+-- Audit administrative changes which do not already use audited decision RPCs.
+create or replace function public.audit_admin_change()
+returns trigger language plpgsql security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+declare v_id uuid; v_details text;
+begin
+  if auth.uid() is null or not public.is_admin() then return coalesce(new, old); end if;
+  if tg_table_name = 'platform_settings' then
+    v_details := coalesce(new.key, old.key);
+  else
+    v_id := coalesce(new.id, old.id);
+  end if;
+  insert into public.audit_records(admin_id, action, affected_table, affected_id, details)
+    values (auth.uid(), tg_table_name || '_' || lower(tg_op), tg_table_name, v_id, v_details);
+  return coalesce(new, old);
+end;
+$$;
+drop trigger if exists eventpulse_audit_categories on public.categories;
+create trigger eventpulse_audit_categories after insert or update or delete on public.categories
+  for each row execute function public.audit_admin_change();
+drop trigger if exists eventpulse_audit_settings on public.platform_settings;
+create trigger eventpulse_audit_settings after insert or update or delete on public.platform_settings
+  for each row execute function public.audit_admin_change();
+drop trigger if exists eventpulse_audit_reports on public.event_reports;
+create trigger eventpulse_audit_reports after update on public.event_reports
+  for each row execute function public.audit_admin_change();
+revoke update on public.event_reports from public, anon, authenticated;
+grant update (status) on public.event_reports to authenticated;
+
+-- Call from pg_cron (or a trusted scheduler); repeated runs enqueue at most
+-- one in-app reminder per user/event. Delivery webhooks act on inserted rows.
+create unique index if not exists uq_event_reminder_per_user
+  on public.notifications(user_id, related_event_id, type) where type = 'event_reminder';
+create or replace function public.enqueue_event_reminders()
+returns integer language plpgsql security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+declare v_hours integer; v_count integer;
+begin
+  select coalesce((select value::integer from public.platform_settings where key = 'reminder_hours_before'), 24) into v_hours;
+  insert into public.notifications(user_id, type, title, body, related_event_id)
+    select r.attendee_id, 'event_reminder', 'Event reminder',
+      'Your event "' || e.title || '" is coming up. Open EventPulse for your ticket.', e.id
+    from public.registrations r join public.events e on e.id = r.event_id
+    join public.profiles p on p.id = r.attendee_id
+    where r.status = 'confirmed' and p.account_status = 'active' and e.status = 'approved'
+      and e.start_time > now() and e.start_time <= now() + make_interval(hours => v_hours)
+    on conflict do nothing;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+revoke all on function public.enqueue_event_reminders() from public, anon, authenticated;
+grant execute on function public.enqueue_event_reminders() to service_role;
+revoke all on function public.audit_admin_change(), public.validate_platform_setting() from public, anon, authenticated;
 
 -- Privileged business operations are callable by authenticated users only;
 -- each function still performs its own authorization check.

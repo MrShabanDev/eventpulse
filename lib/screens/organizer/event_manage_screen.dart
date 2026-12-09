@@ -119,6 +119,8 @@ class EventManageScreen extends ConsumerWidget {
                 context,
                 icon: Icons.event_seat_rounded,
                 label: 'Request additional seats',
+                enabled: event.isApproved && event.isFull,
+                hint: 'Available when an approved event is full.',
                 onTap: () => context.push(AppRoutes.seatRequestPath(event.id)),
               ),
               _action(

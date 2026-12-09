@@ -34,6 +34,8 @@ class SeatRequestRepository extends BaseRepository {
     return rows.map(SeatRequest.fromJson).toList();
   }
 
+  Future<int> maxSeatsAllowed() async => (await client.rpc('max_seats_allowed')) as int;
+
   Future<bool> hasPending(String eventId) async {
     final rows = await client
         .from('seat_requests')

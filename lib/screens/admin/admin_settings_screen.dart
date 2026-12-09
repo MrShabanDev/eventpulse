@@ -64,6 +64,20 @@ class AdminSettingsScreen extends ConsumerWidget {
                           title: 'Edit ${setting.key}',
                           hint: 'New value',
                           initialValue: setting.value,
+                          validator: (value) {
+                            final v = value?.trim() ?? '';
+                            if (setting.key == 'registration_open' || setting.key == 'feedback_enabled') {
+                              return v == 'true' || v == 'false' ? null : 'Enter true or false.';
+                            }
+                            if (setting.key == 'max_seats_per_request') {
+                              return v == '2' || v == '3' ? null : 'Enter 2 or 3.';
+                            }
+                            if (setting.key == 'reminder_hours_before') {
+                              final hours = int.tryParse(v);
+                              return hours != null && hours >= 1 && hours <= 720 ? null : 'Enter 1–720 hours.';
+                            }
+                            return 'Unknown setting.';
+                          },
                         );
                         if (value == null || !context.mounted) return;
                         try {

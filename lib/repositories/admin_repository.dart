@@ -49,13 +49,13 @@ class AdminRepository extends BaseRepository {
   }
 
   Future<void> renameCategory(String id, String name) async {
-    await client.from('categories').update({'name': name}).eq('id', id);
+    await client.from('categories').update({'name': name}).eq('id', id).select('id').single();
   }
 
   Future<void> setCategoryActive(String id, bool active) async {
     await client
         .from('categories')
-        .update({'is_active': active}).eq('id', id);
+        .update({'is_active': active}).eq('id', id).select('id').single();
   }
 
   Future<List<Category>> allCategories() async {
@@ -79,7 +79,7 @@ class AdminRepository extends BaseRepository {
       'key': key,
       'value': value,
       'updated_at': DateTime.now().toIso8601String(),
-    });
+    }).select('key').single();
   }
 
   Future<List<AuditRecord>> auditLog({int limit = 100}) async {

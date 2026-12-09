@@ -89,6 +89,27 @@ do $$ begin
   end;
 end $$;
 
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+update public.platform_settings set value = '2' where key = 'max_seats_per_request';
+update public.platform_settings set value = '72' where key = 'reminder_hours_before';
+do $$ begin
+  begin
+    update public.platform_settings set value = 'not-a-number' where key = 'reminder_hours_before';
+    raise exception 'invalid setting accepted';
+  exception when raise_exception then
+    if sqlerrm = 'invalid setting accepted' then raise; end if;
+  end;
+  if (select count(*) from public.audit_records where action = 'platform_settings_update') < 2 then
+    raise exception 'settings changes not audited';
+  end if;
+end $$;
+reset role;
+do $$ declare first_count integer; second_count integer; begin
+  first_count := public.enqueue_event_reminders();
+  second_count := public.enqueue_event_reminders();
+  if first_count <> 1 or second_count <> 0 then raise exception 'reminder enqueue was not idempotent: %, %', first_count, second_count; end if;
+end $$;
+set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $$ begin
   if (select count(*) from public.lookup_volunteer('10000000-0000-0000-0000-000000000001', 'volunteer@example.test')) <> 1 then
@@ -97,6 +118,13 @@ do $$ begin
 end $$;
 insert into public.volunteer_assignments(event_id, volunteer_id) values
   ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003');
+do $$ begin
+  begin
+    insert into public.seat_requests(event_id, organizer_id, quantity, reason)
+      values ('10000000-0000-0000-0000-000000000001', auth.uid(), 3, 'More seats are needed');
+    raise exception 'seat request exceeded configured maximum';
+  exception when insufficient_privilege then null; end;
+end $$;
 insert into public.seat_requests(id, event_id, organizer_id, quantity, reason) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', auth.uid(), 2, 'More seats are needed');
 do $$ begin

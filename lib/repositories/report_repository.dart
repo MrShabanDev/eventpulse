@@ -33,6 +33,6 @@ class ReportRepository extends BaseRepository {
   Future<void> setStatus(String reportId, String status) async {
     await client
         .from('event_reports')
-        .update({'status': status}).eq('id', reportId);
+        .update({'status': status}).eq('id', reportId).select('id').single();
   }
 }
