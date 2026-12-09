@@ -150,6 +150,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'The form must fit before validation.');
     expect(tester.getTopLeft(find.text('Create event')).dy, lessThan(90));
     await tester.scrollUntilVisible(find.text('Next'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Next'));

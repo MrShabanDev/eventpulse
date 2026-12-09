@@ -348,11 +348,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                           const VSpace(AppDimensions.sm),
                           categoriesAsync.when(
                             data: (categories) => DropdownButtonFormField<String>(
+                              isExpanded: true,
                               value: categories.any((c) => c.id == _categoryId) ? _categoryId : null,
-                              hint: const Text('Select category'),
+                              hint: const Text('Select category', overflow: TextOverflow.ellipsis),
                               items: categories.map((c) => DropdownMenuItem(
                                 value: c.id,
-                                child: Text(c.name),
+                                child: Text(c.name, overflow: TextOverflow.ellipsis),
                               )).toList(),
                               onChanged: (v) => setState(() => _categoryId = v),
                             ),

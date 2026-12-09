@@ -175,9 +175,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             color: AppColors.teal,
                           ),
                         ),
-                        const TextSpan(
-                          text: '✦',
-                          style: TextStyle(color: AppColors.emerald),
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: ExcludeSemantics(
+                            child: Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 24,
+                              color: AppColors.emerald,
+                            ),
+                          ),
                         ),
                       ],
                     ),
