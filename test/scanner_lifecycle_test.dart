@@ -277,7 +277,7 @@ void main() {
     await tester.tap(find.text('Try camera again'));
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(platform.disposals, 1);
+    expect(platform.disposals, 1, reason: 'starts=${platform.starts}, resetting=${find.text('Starting camera…').evaluate().length}, unavailable=${find.text('Camera unavailable').evaluate().length}, denied=${find.text('Camera is turned off').evaluate().length}');
     expect(platform.starts, 2);
     expect(find.text('Scan tickets'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
