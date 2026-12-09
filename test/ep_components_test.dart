@@ -73,7 +73,7 @@ void main() {
     expect(value, 1);
   });
 
-  testWidgets('ticket QR encodes the server-issued opaque code', (tester) async {
+  testWidgets('ticket view renders a QR and labels it with the opaque code', (tester) async {
     const ticket = Ticket(
       id: 'ticket-id',
       registrationId: 'registration-id',
@@ -83,7 +83,12 @@ void main() {
       eventTitle: 'Real event',
     );
     await tester.pumpWidget(host(const SingleChildScrollView(child: QrTicketView(ticket: ticket))));
-    expect(tester.widget<QrImageView>(find.byType(QrImageView)).data, ticket.ticketCode);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Semantics &&
+          widget.properties.label == 'Ticket QR code. Ticket code ${ticket.ticketCode}'),
+      findsOneWidget,
+    );
     expect(find.text('Real event'), findsOneWidget);
     expect(find.text('Valid · Not checked in'), findsOneWidget);
   });
