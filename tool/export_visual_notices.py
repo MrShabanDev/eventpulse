@@ -24,15 +24,15 @@ def prepare():
         for path in images:
             with Image.open(path) as source:
                 image = source.convert('RGB')
-                image.thumbnail((312, 675), Image.Resampling.LANCZOS)
+                image.thumbnail((256, 554), Image.Resampling.LANCZOS)
                 data = io.BytesIO()
-                image.save(data, format='JPEG', quality=48, optimize=True)
+                image.save(data, format='JPEG', quality=38, optimize=True)
                 archive.writestr(path.stem + '.jpg', data.getvalue())
     raw = PACKAGE.read_bytes()
     encoded = base64.b64encode(raw).decode('ascii')
     ENCODED.write_text(encoded)
     count = math.ceil(len(encoded) / CHUNK_SIZE)
-    if count > 80:
+    if count > 48:
         raise SystemExit(f'capture package exceeds transport limit: {count} chunks')
     print(f'::notice::EP_VISUAL_META:{hashlib.sha256(raw).hexdigest()}:{len(raw)}:{count}')
 
