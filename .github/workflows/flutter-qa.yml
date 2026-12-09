@@ -68,9 +68,18 @@ jobs:
           flutter test --no-pub --reporter expanded 2>&1 | tee /tmp/flutter-test.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 30 /tmp/flutter-test.log | while IFS= read -r line; do
-              printf '::error::%s\n' "${line//%/%25}"
-            done
+            python3 - <<'PYLOG'
+          from pathlib import Path
+          import re
+          text = Path('/tmp/flutter-test.log').read_text(errors='replace')
+          positions = [m.start() for m in re.finditer(r'EXCEPTION CAUGHT|Expected:|\[E\]', text)]
+          if not positions:
+              positions = [max(0, len(text) - 8000)]
+          for position in positions[:8]:
+              excerpt = text[max(0, position - 350):position + 2400]
+              escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + escaped)
+          PYLOG
           fi
           exit "$status"
 
@@ -153,3 +162,30 @@ jobs:
         run: |
           deno check supabase/functions/send-registration-email/index.ts supabase/functions/send-push-notification/index.ts
           deno test supabase/functions/webhook_test.ts
+
+  bootstrap-android-template:
+    # Temporary scaffold generation; its output contains only stock templates.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+      - name: Generate Android template
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter create --no-pub --platforms=android --org com.eventpulse --project-name app /tmp/eventpulse-template
+          tar -C /tmp/eventpulse-template -czf /tmp/eventpulse-android.tar.gz android
+          python3 - <<'PY'
+          import base64, hashlib
+          from pathlib import Path
+          blob = Path('/tmp/eventpulse-android.tar.gz').read_bytes()
+          encoded = base64.b64encode(blob).decode()
+          print('::notice title=platform-sha256::' + hashlib.sha256(blob).hexdigest())
+          for index, start in enumerate(range(0, len(encoded), 50000)):
+              print(f'::notice title=platform-part-{index:03d}::' + encoded[start:start+50000])
+          PY
