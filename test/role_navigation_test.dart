@@ -47,6 +47,7 @@ void main() {
     expect(find.text('My events'), findsOneWidget);
     expect(find.text('Assigned events'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Assigned events'));
     await tester.tap(find.text('Assigned events'));
     await tester.pumpAndSettle();
     expect(find.text('No assigned events'), findsOneWidget);
@@ -54,6 +55,7 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byType(EPBottomNav), matching: find.text('Profile')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('My events'));
     await tester.tap(find.text('My events'));
     await tester.pumpAndSettle();
     expect(find.text('No events yet'), findsOneWidget);

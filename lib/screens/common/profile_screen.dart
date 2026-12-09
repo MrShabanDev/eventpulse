@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/extensions.dart';
 import '../../core/utils/result.dart';
@@ -11,137 +10,106 @@ import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
-import '../../widgets/common/app_button.dart';
-import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_dialogs.dart';
 import '../../widgets/common/avatar_widget.dart';
-import '../../widgets/common/section_header.dart';
+import '../../widgets/ep/ep.dart';
 
-/// Profile (FR-ACC-06). Shared across all roles.
+/// Shared, real-profile view. Role tools and event assignments remain reachable
+/// from here without changing the four shared dock destinations.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppDimensions.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const VSpace(AppDimensions.lg),
-              Center(
-                child: AvatarWidget(
-                  name: user?.fullName ?? '?',
-                  imageUrl: user?.avatarUrl,
-                  radius: 44,
-                ),
-              ),
-              const VSpace(AppDimensions.md),
-              Text(
-                user?.fullName ?? '—',
-                style: AppTextStyles.displayMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                user?.email ?? '',
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const VSpace(AppDimensions.sm),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.md,
-                    vertical: AppDimensions.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(
-                      AppDimensions.radiusFull,
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                EPDarkCard(
+                  child: Column(children: [
+                    EPHeader(
+                      title: 'Profile', dark: true,
+                      trailing: EPActionButton(
+                        icon: Icons.edit_outlined, label: 'Edit profile', dark: true,
+                        onTap: () => context.push(AppRoutes.editProfile),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    user?.role.label ?? 'Attendee',
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.paleMint, width: 3)),
+                      child: AvatarWidget(name: user?.fullName ?? '?', imageUrl: user?.avatarUrl, radius: 43),
                     ),
+                    const SizedBox(height: 16),
+                    Text(user?.fullName ?? '—', style: AppTextStyles.h2.copyWith(color: AppColors.white), textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    EPPill(label: user?.role.label ?? 'Attendee', icon: Icons.check_rounded,
+                      background: AppColors.mint, foreground: AppColors.abyss),
+                  ]),
+                ),
+                const SizedBox(height: 20),
+                EPListTile(icon: Icons.mail_outline_rounded, title: user?.email ?? '—', subtitle: 'Email'),
+                const SizedBox(height: 10),
+                EPListTile(icon: Icons.phone_outlined, title: user?.phone ?? '—', subtitle: 'Phone'),
+                if ((user?.university?.isNotEmpty ?? false) || (user?.department?.isNotEmpty ?? false)) ...[
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.school_outlined, title: user?.university ?? 'University', subtitle: user?.department),
+                ],
+                if (user?.organizationName?.isNotEmpty ?? false) ...[
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.business_outlined, title: user!.organizationName!, subtitle: 'Organization'),
+                ],
+                const SizedBox(height: 16),
+                EPPrimaryButton(label: 'Edit profile', icon: Icons.edit_outlined, onPressed: () => context.push(AppRoutes.editProfile)),
+                const SizedBox(height: 24),
+                Text('YOUR TOOLS', style: AppTextStyles.label.copyWith(letterSpacing: 1.2, color: AppColors.deepTeal)),
+                const SizedBox(height: 10),
+                if (user != null && user.role != UserRole.attendee) ...[
+                  EPListTile(
+                    icon: switch (user.role) {
+                      UserRole.organizer => Icons.event_outlined,
+                      UserRole.volunteer => Icons.qr_code_scanner_rounded,
+                      UserRole.admin => Icons.admin_panel_settings_outlined,
+                      UserRole.attendee => Icons.home_outlined,
+                    },
+                    title: switch (user.role) {
+                      UserRole.organizer => 'My events',
+                      UserRole.volunteer => 'Assigned events',
+                      UserRole.admin => 'Admin dashboard',
+                      UserRole.attendee => 'Home',
+                    },
+                    onTap: () {
+                      ref.read(bottomNavIndexProvider.notifier).state = -1;
+                      context.go(AppRoutes.home);
+                    },
                   ),
-                ),
-              ),
-              const VSpace(AppDimensions.xxl),
-              if (user != null && user.role != UserRole.attendee)
-                _menuItem(
-                  context,
-                  icon: switch (user.role) {
-                    UserRole.organizer => Icons.event_outlined,
-                    UserRole.volunteer => Icons.qr_code_scanner_rounded,
-                    UserRole.admin => Icons.admin_panel_settings_outlined,
-                    UserRole.attendee => Icons.home_outlined,
-                  },
-                  label: switch (user.role) {
-                    UserRole.organizer => 'My events',
-                    UserRole.volunteer => 'Assigned events',
-                    UserRole.admin => 'Admin dashboard',
-                    UserRole.attendee => 'Home',
-                  },
-                  onTap: () {
-                    ref.read(bottomNavIndexProvider.notifier).state = -1;
-                    context.go(AppRoutes.home);
-                  },
-                ),
-              if (user != null && user.role != UserRole.volunteer)
-                _menuItem(
-                  context,
-                  icon: Icons.qr_code_scanner_rounded,
-                  label: 'Assigned events',
-                  onTap: () {
+                  const SizedBox(height: 10),
+                ],
+                if (user != null && user.role != UserRole.volunteer) ...[
+                  EPListTile(icon: Icons.qr_code_scanner_rounded, title: 'Assigned events', onTap: () {
                     ref.read(bottomNavIndexProvider.notifier).state = -2;
                     context.go(AppRoutes.home);
-                  },
-                ),
-              _menuItem(
-                context,
-                icon: Icons.edit_rounded,
-                label: 'Edit profile',
-                onTap: () => context.push(AppRoutes.editProfile),
-              ),
-              _menuItem(
-                context,
-                icon: Icons.settings_rounded,
-                label: 'Settings',
-                onTap: () => context.push(AppRoutes.settings),
-              ),
-              _menuItem(
-                context,
-                icon: Icons.help_outline_rounded,
-                label: 'Help & support',
-                onTap: () => context.push(AppRoutes.help),
-              ),
-              _menuItem(
-                context,
-                icon: Icons.delete_outline_rounded,
-                label: 'Request account deletion',
-                onTap: () => context.push(AppRoutes.accountDeletion),
-              ),
-              const VSpace(AppDimensions.lg),
-              AppButton(
-                label: 'Sign out',
-                icon: Icons.logout_rounded,
-                variant: AppButtonVariant.outline,
-                onPressed: () async {
+                  }),
+                  const SizedBox(height: 10),
+                ],
+                EPListTile(icon: Icons.settings_outlined, title: 'Settings', onTap: () => context.push(AppRoutes.settings)),
+                const SizedBox(height: 10),
+                EPListTile(icon: Icons.help_outline_rounded, title: 'Help & support', onTap: () => context.push(AppRoutes.help)),
+                const SizedBox(height: 10),
+                EPListTile(icon: Icons.delete_outline_rounded, title: 'Request account deletion', onTap: () => context.push(AppRoutes.accountDeletion)),
+                const SizedBox(height: 16),
+                EPOutlineButton(label: 'Sign out', icon: Icons.logout_rounded, onPressed: () async {
                   final confirmed = await AppDialogs.confirm(
-                    context: context,
-                    title: 'Sign out?',
-                    message: 'You will need to sign in again to continue.',
-                    confirmLabel: 'Sign out',
+                    context: context, title: 'Sign out?',
+                    message: 'You will need to sign in again to continue.', confirmLabel: 'Sign out',
                   );
-                  if (!confirmed) return;
+                  if (!confirmed || !context.mounted) return;
                   try {
                     await ref.read(authProvider.notifier).signOut();
                     ref.read(bottomNavIndexProvider.notifier).state = -1;
@@ -149,32 +117,10 @@ class ProfileScreen extends ConsumerWidget {
                   } catch (e) {
                     if (context.mounted) context.showError(ErrorMessages.friendly(e));
                   }
-                },
-              ),
-            ],
+                }),
+              ]),
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _menuItem(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.md),
-      child: AppCard(
-        onTap: onTap,
-        child: Row(
-          children: [
-            Icon(icon, color: AppColors.primary),
-            const HSpace(AppDimensions.md),
-            Expanded(child: Text(label, style: AppTextStyles.bodyLarge)),
-            const Icon(Icons.chevron_right_rounded),
-          ],
         ),
       ),
     );
