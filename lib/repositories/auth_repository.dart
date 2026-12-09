@@ -25,6 +25,7 @@ class AuthRepository extends BaseRepository {
     final response = await client.auth.signUp(
       email: email,
       password: password,
+      emailRedirectTo: 'eventpulse://auth/confirm',
       data: {
         'full_name': fullName,
         'phone': phone,
@@ -63,6 +64,14 @@ class AuthRepository extends BaseRepository {
 
   Future<void> sendPasswordReset(String email) async {
     await client.auth.resetPasswordForEmail(email, redirectTo: 'eventpulse://auth/reset-password');
+  }
+
+  Future<void> resendConfirmation(String email) async {
+    await client.auth.resend(
+      type: OtpType.signup,
+      email: email,
+      emailRedirectTo: 'eventpulse://auth/confirm',
+    );
   }
 
   Future<UserProfile> fetchProfile(String userId) async {

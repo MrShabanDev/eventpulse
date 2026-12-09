@@ -10,6 +10,7 @@ import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../routing/app_routes.dart';
 import '../../widgets/common/app_button.dart';
+import '../../widgets/common/app_dialogs.dart';
 import '../../widgets/common/app_text_field.dart';
 import '../../widgets/common/section_header.dart';
 
@@ -26,6 +27,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _submitting = false;
+  bool _resending = false;
 
   @override
   void dispose() {
@@ -48,6 +50,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context.showError(
         ref.read(authProvider).error ?? 'Sign-in failed. Please try again.',
       );
+    }
+  }
+
+  Future<void> _resendConfirmation() async {
+    final email = await AppDialogs.input(
+      context: context,
+      title: 'Resend confirmation',
+      hint: 'Your account email',
+      initialValue: _email.text.trim(),
+      validator: Validators.email,
+      confirmLabel: 'Send email',
+    );
+    if (email == null || !mounted) return;
+    setState(() => _resending = true);
+    try {
+      await ref.read(authRepositoryProvider).resendConfirmation(email);
+      if (mounted) context.showSuccess('If the account needs confirmation, check your email.');
+    } catch (_) {
+      if (mounted) context.showError('Could not request a confirmation email. Please try again.');
+    } finally {
+      if (mounted) setState(() => _resending = false);
     }
   }
 
@@ -126,6 +149,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   icon: Icons.login_rounded,
                   isLoading: _submitting,
                   onPressed: _submit,
+                ),
+                TextButton(
+                  onPressed: _resending ? null : _resendConfirmation,
+                  child: Text(_resending ? 'Requesting…' : 'Resend confirmation email'),
                 ),
                 const VSpace(AppDimensions.lg),
                 Row(

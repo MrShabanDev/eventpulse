@@ -42,6 +42,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       await Supabase.instance.client.auth.updateUser(
         UserAttributes(password: _password.text),
       );
+      try {
+        await Supabase.instance.client.auth.signOut();
+      } catch (_) {
+        // The password was already updated; a sign-out failure must not be
+        // reported as a failed password change.
+      }
       if (mounted) {
         context.showSuccess('Password updated. Please sign in.');
         context.go('/login');

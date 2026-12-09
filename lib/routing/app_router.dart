@@ -19,6 +19,7 @@ import '../screens/attendee/registration_success_screen.dart';
 import '../screens/attendee/report_event_screen.dart';
 import '../screens/attendee/ticket_detail_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
+import '../screens/auth/confirm_email_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/onboarding_screen.dart';
 import '../screens/auth/welcome_screen.dart';
@@ -63,6 +64,7 @@ class AppRouter {
           AppRoutes.setupRequired,
           AppRoutes.onboarding,
           AppRoutes.welcome,
+          AppRoutes.authConfirm,
           AppRoutes.login,
           AppRoutes.register,
           AppRoutes.forgotPassword,
@@ -81,6 +83,7 @@ class AppRouter {
         if (!authed && !isPublic) return AppRoutes.login;
         if (authed && (location == AppRoutes.onboarding ||
             location == AppRoutes.welcome ||
+            location == AppRoutes.authConfirm ||
             location == AppRoutes.login ||
             location == AppRoutes.register ||
             location == AppRoutes.splash)) {
@@ -126,6 +129,10 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.welcome,
           builder: (context, state) => const WelcomeScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.authConfirm,
+          builder: (context, state) => const ConfirmEmailScreen(),
         ),
         GoRoute(
           path: AppRoutes.login,

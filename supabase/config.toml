@@ -13,5 +13,5 @@ major_version = 15
 
 [auth]
 site_url = "eventpulse://"
-additional_redirect_urls = ["eventpulse://auth/reset-password"]
+additional_redirect_urls = ["eventpulse://auth/reset-password", "eventpulse://auth/confirm"]
 enable_signup = true

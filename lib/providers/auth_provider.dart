@@ -131,6 +131,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(profile: updated);
   }
 
+  /// Clears client-side state when Supabase expires or revokes a session.
+  void clearLocalSession() => state = const AuthState();
+
   void updateLocalProfile(UserProfile profile) {
     state = state.copyWith(profile: profile);
   }

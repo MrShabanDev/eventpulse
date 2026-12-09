@@ -6,6 +6,7 @@ class AppRoutes {
   static const String setupRequired = '/setup-required';
   static const String onboarding = '/onboarding';
   static const String welcome = '/welcome';
+  static const String authConfirm = '/confirm';
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
+import 'package:supabase_flutter/supabase_flutter.dart' as supabase_auth show AuthState;
 
 import 'core/config/app_config.dart';
 import 'core/services/push_notification_service.dart';
@@ -15,6 +16,7 @@ import 'models/user_profile.dart';
 import 'providers/auth_provider.dart';
 import 'providers/data_providers.dart';
 import 'routing/app_router.dart';
+import 'routing/app_routes.dart';
 
 /// Background FCM handler — must be a top-level function.
 @pragma('vm:entry-point')
@@ -57,7 +59,9 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
   late final GoRouter _router;
   StreamSubscription<String>? _tokenUpdates;
   StreamSubscription<RemoteMessage>? _foregroundMessages;
+  StreamSubscription<supabase_auth.AuthState>? _authChanges;
   int _pushGeneration = 0;
+  bool _passwordRecovery = false;
 
   @override
   void initState() {
@@ -66,6 +70,24 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
       currentRole: () => ref.read(authProvider).role,
     );
+    if (AppConfig.isSupabaseConfigured) {
+      _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((change) async {
+        if (!mounted) return;
+        if (change.event == AuthChangeEvent.passwordRecovery) {
+          _passwordRecovery = true;
+          _router.go(AppRoutes.resetPassword);
+        } else if (change.event == AuthChangeEvent.signedIn && !_passwordRecovery && !ref.read(authProvider).isAuthenticated) {
+          await ref.read(authProvider.notifier).restoreSession();
+          if (mounted && ref.read(authProvider).isAuthenticated) _router.go(AppRoutes.home);
+        } else if (change.event == AuthChangeEvent.signedOut) {
+          _passwordRecovery = false;
+          if (ref.read(authProvider).isAuthenticated) {
+            ref.read(authProvider.notifier).clearLocalSession();
+            _router.go(AppRoutes.login);
+          }
+        }
+      });
+    }
   }
 
   void _configurePush(UserProfile? user) {
@@ -117,6 +139,7 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
     _pushGeneration++;
     unawaited(_tokenUpdates?.cancel());
     unawaited(_foregroundMessages?.cancel());
+    unawaited(_authChanges?.cancel());
     _router.dispose();
     super.dispose();
   }
