@@ -15,6 +15,15 @@ class NotificationRepository extends BaseRepository {
     return rows.map(AppNotification.fromJson).toList();
   }
 
+  /// Initial query plus Supabase Realtime changes for this account.
+  Stream<List<AppNotification>> watchMyNotifications(String userId) => client
+      .from('notifications')
+      .stream(primaryKey: ['id'])
+      .eq('user_id', userId)
+      .order('created_at', ascending: false)
+      .limit(1000)
+      .map((rows) => rows.map(AppNotification.fromJson).toList());
+
   Future<int> unreadCount(String userId) async {
     final rows = await client
         .from('notifications')

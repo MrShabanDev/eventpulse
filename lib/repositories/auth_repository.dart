@@ -84,13 +84,26 @@ class AuthRepository extends BaseRepository {
     await client
         .from('profiles')
         .update(profile.toUpdateJson())
-        .eq('id', profile.id);
+        .eq('id', profile.id).select('id').single();
   }
 
   Future<void> saveFcmToken(String userId, String token) async {
     await client
         .from('profiles')
-        .update({'fcm_token': token}).eq('id', userId);
+        .update({'fcm_token': token}).eq('id', userId).select('id').single();
+  }
+
+  Future<void> clearFcmToken(String userId) async {
+    await client.from('profiles').update({'fcm_token': null}).eq('id', userId).select('id').single();
+  }
+
+  Future<void> updateNotificationPreferences(String userId, {bool? pushEnabled, bool? emailEnabled}) async {
+    final changes = <String, dynamic>{
+      if (pushEnabled != null) 'push_enabled': pushEnabled,
+      if (emailEnabled != null) 'email_enabled': emailEnabled,
+    };
+    if (changes.isEmpty) return;
+    await client.from('profiles').update(changes).eq('id', userId).select('id').single();
   }
 
   /// Account deletion request (FR-ACC-07). The account is flagged and

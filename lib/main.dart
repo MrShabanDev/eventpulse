@@ -1,17 +1,23 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/app_config.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
+import 'models/user_profile.dart';
 import 'providers/auth_provider.dart';
+import 'providers/data_providers.dart';
 import 'routing/app_router.dart';
 
 /// Background FCM handler — must be a top-level function.
+@pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   await PushNotificationService.backgroundHandler(message);
@@ -39,25 +45,100 @@ Future<void> main() async {
   runApp(const ProviderScope(child: EventPulseApp()));
 }
 
-class EventPulseApp extends ConsumerWidget {
+class EventPulseApp extends ConsumerStatefulWidget {
   const EventPulseApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = AppRouter.create(
+  ConsumerState<EventPulseApp> createState() => _EventPulseAppState();
+}
+
+class _EventPulseAppState extends ConsumerState<EventPulseApp> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  late final GoRouter _router;
+  StreamSubscription<String>? _tokenUpdates;
+  StreamSubscription<RemoteMessage>? _foregroundMessages;
+  int _pushGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = AppRouter.create(
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
       currentRole: () => ref.read(authProvider).role,
     );
+  }
 
+  void _configurePush(UserProfile? user) {
+    final generation = ++_pushGeneration;
+    unawaited(_tokenUpdates?.cancel());
+    unawaited(_foregroundMessages?.cancel());
+    _tokenUpdates = null;
+    _foregroundMessages = null;
+    if (user == null || !user.pushEnabled || Firebase.apps.isEmpty) return;
+
+    Future<void> saveToken(String token) async {
+      if (!mounted || generation != _pushGeneration || ref.read(currentUserProvider)?.id != user.id) return;
+      try {
+        await ref.read(authRepositoryProvider).saveFcmToken(user.id, token);
+      } catch (_) {
+        // Push setup failure must not make authentication appear to fail.
+        debugPrint('Unable to save the push token.');
+      }
+    }
+
+    Future<void> setup() async {
+      try {
+        final messaging = FirebaseMessaging.instance;
+        final token = await PushNotificationService(messaging).initialize();
+        if (!mounted || generation != _pushGeneration || ref.read(currentUserProvider)?.id != user.id) return;
+        if (token != null) await saveToken(token);
+        if (!mounted || generation != _pushGeneration) return;
+        _tokenUpdates = messaging.onTokenRefresh.listen((value) => unawaited(saveToken(value)));
+        _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
+          if (!mounted || generation != _pushGeneration) return;
+          ref.invalidate(notificationsProvider);
+          final title = message.notification?.title;
+          final body = message.notification?.body;
+          if (title != null || body != null) {
+            _messenger.currentState?.showSnackBar(SnackBar(content: Text([title, body].whereType<String>().join(' · '))));
+          }
+        });
+      } catch (_) {
+        // Firebase is optional until the platform files and keys are configured.
+        debugPrint('Push notifications could not be initialized.');
+      }
+    }
+
+    unawaited(setup());
+  }
+
+  @override
+  void dispose() {
+    _pushGeneration++;
+    unawaited(_tokenUpdates?.cancel());
+    unawaited(_foregroundMessages?.cancel());
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (previous?.profile?.id != next.profile?.id ||
+          previous?.profile?.pushEnabled != next.profile?.pushEnabled) {
+        _configurePush(next.profile);
+      }
+    });
     return MaterialApp.router(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      scaffoldMessengerKey: _messenger,
       builder: (context, child) => DecoratedBox(
         decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
         child: child ?? const SizedBox.shrink(),
       ),
-      routerConfig: router,
+      routerConfig: _router,
     );
   }
 }

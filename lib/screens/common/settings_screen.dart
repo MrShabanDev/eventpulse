@@ -1,24 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/extensions.dart';
+import '../../core/utils/result.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/section_header.dart';
 
-/// App settings (notifications, language, about).
-class SettingsScreen extends StatefulWidget {
+/// Notification preferences are saved to the signed-in profile. Delivery
+/// still requires configured providers and device permission.
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
-
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool _pushEnabled = true;
-  bool _emailEnabled = true;
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _saving = false;
+
+  Future<void> _save({bool? push, bool? email}) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(authRepositoryProvider).updateNotificationPreferences(
+        user.id, pushEnabled: push, emailEnabled: email,
+      );
+      ref.read(authProvider.notifier).updateLocalProfile(user.copyWith(
+        pushEnabled: push, emailEnabled: email,
+      ));
+      if (mounted) context.showSuccess('Notification preferences saved.');
+    } catch (e) {
+      if (mounted) context.showError(ErrorMessages.friendly(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -29,30 +52,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
           AppCard(
             child: SwitchListTile(
               title: const Text('Push notifications'),
-              subtitle: const Text('Registration and event updates'),
-              value: _pushEnabled,
-              onChanged: (v) => setState(() => _pushEnabled = v),
+              subtitle: const Text('Requires device permission and configured push delivery.'),
+              value: user?.pushEnabled ?? false,
+              onChanged: user == null || _saving ? null : (v) => _save(push: v),
             ),
           ),
           const VSpace(AppDimensions.md),
           AppCard(
             child: SwitchListTile(
               title: const Text('Email notifications'),
-              subtitle: const Text('Confirmations and reminders'),
-              value: _emailEnabled,
-              onChanged: (v) => setState(() => _emailEnabled = v),
+              subtitle: const Text('Registration confirmations when email delivery is configured.'),
+              value: user?.emailEnabled ?? false,
+              onChanged: user == null || _saving ? null : (v) => _save(email: v),
             ),
+          ),
+          if (_saving) const Padding(
+            padding: EdgeInsets.all(AppDimensions.md),
+            child: Center(child: CircularProgressIndicator()),
           ),
           const VSpace(AppDimensions.xl),
           Text('About', style: AppTextStyles.headline),
           const VSpace(AppDimensions.md),
-          AppCard(
-            child: ListTile(
-              title: const Text('EventPulse'),
-              subtitle: const Text('Version 1.0.0 · Release 1.0'),
-              trailing: const Icon(Icons.info_outline_rounded),
-            ),
-          ),
+          const AppCard(child: ListTile(
+            title: Text('EventPulse'),
+            subtitle: Text('Version 1.0.0 · Release 1.0'),
+            trailing: Icon(Icons.info_outline_rounded),
+          )),
         ],
       ),
     );

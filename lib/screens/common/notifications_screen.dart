@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/extensions.dart';
 import '../../core/utils/result.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
@@ -35,11 +36,11 @@ class NotificationsScreen extends ConsumerWidget {
           TextButton(
             onPressed: () async {
               if (user == null) return;
-              await ref
-                  .read(notificationRepositoryProvider)
-                  .markAllRead(user.id);
-              ref.invalidate(notificationsProvider);
-              ref.invalidate(unreadCountProvider);
+              try {
+                await ref.read(notificationRepositoryProvider).markAllRead(user.id);
+              } catch (e) {
+                if (context.mounted) context.showError(ErrorMessages.friendly(e));
+              }
             },
             child: const Text('Mark all read'),
           ),
@@ -63,11 +64,12 @@ class NotificationsScreen extends ConsumerWidget {
               final notification = notifications[i];
               return AppCard(
                 onTap: () async {
-                  await ref
-                      .read(notificationRepositoryProvider)
-                      .markRead(notification.id);
-                  ref.invalidate(notificationsProvider);
-                  ref.invalidate(unreadCountProvider);
+                  try {
+                    await ref.read(notificationRepositoryProvider).markRead(notification.id);
+                  } catch (e) {
+                    if (context.mounted) context.showError(ErrorMessages.friendly(e));
+                    return;
+                  }
                   if (notification.relatedEventId != null &&
                       context.mounted) {
                     context.push(
@@ -142,7 +144,7 @@ class NotificationsScreen extends ConsumerWidget {
           );
         },
         loading: () => const LoadingState(),
-        error: (e, _) => ErrorState(message: ErrorMessages.friendly(e)),
+        error: (e, _) => ErrorState(message: ErrorMessages.friendly(e), onRetry: () => ref.invalidate(notificationsProvider)),
       ),
     );
   }

@@ -953,6 +953,27 @@ create trigger eventpulse_create_profile after insert on auth.users
   for each row execute function public.create_profile_for_new_user();
 revoke all on function public.create_profile_for_new_user() from public, anon, authenticated;
 
+-- Notification preferences persist across sessions and are checked by the
+-- server-side senders. They never contain service credentials.
+alter table public.profiles add column if not exists push_enabled boolean not null default true;
+alter table public.profiles add column if not exists email_enabled boolean not null default true;
+
+create table if not exists public.delivery_attempts (
+  id uuid primary key default gen_random_uuid(),
+  channel text not null check (channel in ('push','email')),
+  source_id uuid not null,
+  outcome text not null check (outcome in ('sent','skipped','failed')),
+  provider_status integer,
+  reason text,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_delivery_attempts_source on public.delivery_attempts(channel, source_id, created_at desc);
+alter table public.delivery_attempts enable row level security;
+drop policy if exists delivery_attempts_admin_select on public.delivery_attempts;
+create policy delivery_attempts_admin_select on public.delivery_attempts for select using (public.is_admin());
+revoke insert, update, delete on public.delivery_attempts from public, anon, authenticated;
+grant select, insert on public.delivery_attempts to service_role;
+
 -- A user cannot change their own role/status or create a privileged profile.
 drop policy if exists profiles_insert on public.profiles;
 drop policy if exists profiles_update on public.profiles;
@@ -960,7 +981,7 @@ create policy profiles_update on public.profiles for update
   using (id = auth.uid() and public.is_active_user())
   with check (id = auth.uid() and public.is_active_user());
 revoke insert, update, delete on public.profiles from public, anon, authenticated;
-grant update (full_name, phone, university, department, organization_name, avatar_url, fcm_token)
+grant update (full_name, phone, university, department, organization_name, avatar_url, fcm_token, push_enabled, email_enabled)
   on public.profiles to authenticated;
 
 create or replace function public.request_account_deletion()

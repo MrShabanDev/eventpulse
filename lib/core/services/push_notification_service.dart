@@ -18,8 +18,8 @@ class PushNotificationService {
       badge: true,
       sound: true,
     );
-    if (settings.authorizationStatus !=
-        AuthorizationStatus.authorized) {
+    if (settings.authorizationStatus != AuthorizationStatus.authorized &&
+        settings.authorizationStatus != AuthorizationStatus.provisional) {
       return null;
     }
     return _messaging.getToken();

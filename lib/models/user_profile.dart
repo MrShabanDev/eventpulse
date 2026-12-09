@@ -14,6 +14,8 @@ class UserProfile {
     this.organizationName,
     this.avatarUrl,
     this.fcmToken,
+    this.pushEnabled = true,
+    this.emailEnabled = true,
     this.createdAt,
   });
 
@@ -28,6 +30,8 @@ class UserProfile {
   final String? organizationName;
   final String? avatarUrl;
   final String? fcmToken;
+  final bool pushEnabled;
+  final bool emailEnabled;
   final DateTime? createdAt;
 
   bool get isSuspended => status == AccountStatus.suspended;
@@ -57,6 +61,8 @@ class UserProfile {
       organizationName: json['organization_name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
       fcmToken: json['fcm_token'] as String?,
+      pushEnabled: (json['push_enabled'] as bool?) ?? true,
+      emailEnabled: (json['email_enabled'] as bool?) ?? true,
       createdAt: json['created_at'] == null
           ? null
           : DateTime.tryParse(json['created_at'] as String),
@@ -82,6 +88,8 @@ class UserProfile {
     String? organizationName,
     String? avatarUrl,
     String? fcmToken,
+    bool? pushEnabled,
+    bool? emailEnabled,
     AccountStatus? status,
   }) {
     return UserProfile(
@@ -96,6 +104,8 @@ class UserProfile {
       organizationName: organizationName ?? this.organizationName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       fcmToken: fcmToken ?? this.fcmToken,
+      pushEnabled: pushEnabled ?? this.pushEnabled,
+      emailEnabled: emailEnabled ?? this.emailEnabled,
       createdAt: createdAt,
     );
   }

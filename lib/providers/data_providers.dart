@@ -113,19 +113,15 @@ final myTicketsProvider = FutureProvider.autoDispose<List<Ticket>>((ref) async {
   return ref.watch(registrationRepositoryProvider).myTickets(user.id);
 });
 
-final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
-  (ref) async {
-    final user = ref.watch(currentUserProvider);
-    if (user == null) return [];
-    return ref.watch(notificationRepositoryProvider).myNotifications(user.id);
-  },
-);
-
-final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
+final notificationsProvider = StreamProvider.autoDispose<List<AppNotification>>((ref) {
   final user = ref.watch(currentUserProvider);
-  if (user == null) return 0;
-  return ref.watch(notificationRepositoryProvider).unreadCount(user.id);
+  if (user == null) return Stream.value(const []);
+  return ref.watch(notificationRepositoryProvider).watchMyNotifications(user.id);
 });
+
+// Uses the same live, bounded result as the notification list.
+final unreadCountProvider = Provider.autoDispose<AsyncValue<int>>((ref) =>
+    ref.watch(notificationsProvider).whenData((rows) => rows.where((n) => !n.isRead).length));
 
 final myAssignmentsProvider =
     FutureProvider.autoDispose<List<VolunteerAssignment>>((ref) async {

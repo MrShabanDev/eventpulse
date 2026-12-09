@@ -112,6 +112,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    final user = state.profile;
+    if (user != null) {
+      try {
+        await _repo.clearFcmToken(user.id);
+      } catch (_) {
+        // A token cleanup failure must not trap the user in a session.
+      }
+    }
     await _repo.signOut();
     state = const AuthState();
   }
