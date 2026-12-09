@@ -1,96 +1,116 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Typography tokens. Poppins for display/headings, Inter for body —
-/// a clean, highly readable pairing for event/ticketing UI.
+/// Batch 1 type scale. DM Sans is bundled with the application so the
+/// interface does not depend on a network font download at runtime.
 class AppTextStyles {
   AppTextStyles._();
 
-  static TextStyle displayLarge = GoogleFonts.poppins(
+  static const String fontFamily = 'DMSans';
+
+  static const TextStyle display = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 36,
+    height: 40 / 36,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    color: AppColors.textPrimary,
+  );
+  static const TextStyle h1 = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 28,
+    height: 34 / 28,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    color: AppColors.textPrimary,
+  );
+  static const TextStyle h2 = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 20,
+    height: 26 / 20,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+    color: AppColors.textPrimary,
+  );
+  static const TextStyle title = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 16,
+    height: 22 / 16,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
-    height: 1.2,
   );
-
-  static TextStyle displayMedium = GoogleFonts.poppins(
-    fontSize: 22,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
-    height: 1.25,
-  );
-
-  static TextStyle headline = GoogleFonts.poppins(
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
-    height: 1.3,
-  );
-
-  static TextStyle title = GoogleFonts.poppins(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
-    height: 1.35,
-  );
-
-  static TextStyle bodyLarge = GoogleFonts.inter(
+  static const TextStyle body = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 15,
+    height: 23 / 15,
     fontWeight: FontWeight.w400,
     color: AppColors.textPrimary,
-    height: 1.45,
   );
-
-  static TextStyle bodyMedium = GoogleFonts.inter(
+  static const TextStyle bodyMedium = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 14,
-    fontWeight: FontWeight.w400,
-    color: AppColors.textPrimary,
-    height: 1.45,
-  );
-
-  static TextStyle bodySmall = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
+    height: 20 / 14,
+    fontWeight: FontWeight.w500,
     color: AppColors.textSecondary,
-    height: 1.4,
   );
-
-  static TextStyle label = GoogleFonts.inter(
+  static const TextStyle label = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 13,
+    height: 18 / 13,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
-
-  static TextStyle caption = GoogleFonts.inter(
+  static const TextStyle caption = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 12,
-    fontWeight: FontWeight.w400,
+    height: 16 / 12,
+    fontWeight: FontWeight.w500,
     color: AppColors.textSecondary,
   );
-
-  static TextStyle button = GoogleFonts.inter(
+  static const TextStyle button = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 15,
-    fontWeight: FontWeight.w600,
-    color: Colors.white,
+    height: 20 / 15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.white,
   );
-
-  static TextStyle buttonDark = GoogleFonts.inter(
+  static const TextStyle buttonDark = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 15,
-    fontWeight: FontWeight.w600,
+    height: 20 / 15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.abyss,
+  );
+  static const TextStyle onBrand = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 16,
+    height: 22 / 16,
+    fontWeight: FontWeight.w700,
+    color: AppColors.white,
+  );
+  static const TextStyle onBrandSmall = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 13,
+    height: 18 / 13,
+    fontWeight: FontWeight.w500,
+    color: AppColors.mist,
+  );
+  static const TextStyle numeric = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 15,
+    height: 20 / 15,
+    fontWeight: FontWeight.w700,
+    fontFeatures: [FontFeature.tabularFigures()],
     color: AppColors.textPrimary,
   );
 
-  static TextStyle onBrand = GoogleFonts.poppins(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-    color: Colors.white,
-    height: 1.3,
-  );
-
-  static TextStyle onBrandSmall = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
-    color: Color(0xFFD9D4FF),
-  );
+  // Compatibility names used by the existing screens.
+  static const TextStyle displayLarge = display;
+  static const TextStyle displayMedium = h1;
+  static const TextStyle headline = h2;
+  static const TextStyle bodyLarge = body;
+  static const TextStyle bodySmall = caption;
 }

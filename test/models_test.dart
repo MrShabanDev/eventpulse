@@ -82,6 +82,27 @@ void main() {
       }
     });
 
+    test('uses PostgreSQL snake_case for multiword values', () {
+      expect(EventStatus.pendingReview.value, 'pending_review');
+      expect(
+        EventStatusX.fromValue('pending_review'),
+        EventStatus.pendingReview,
+      );
+      expect(AccountStatus.deletionRequested.value, 'deletion_requested');
+      expect(
+        AccountStatusX.fromValue('deletion_requested'),
+        AccountStatus.deletionRequested,
+      );
+      expect(
+        NotificationType.registrationConfirmed.value,
+        'registration_confirmed',
+      );
+      expect(
+        NotificationTypeX.fromValue('review_decision'),
+        NotificationType.reviewDecision,
+      );
+    });
+
     test('unknown values fall back safely', () {
       expect(EventStatusX.fromValue('nope'), EventStatus.draft);
       expect(UserRoleX.fromValue(null), UserRole.attendee);

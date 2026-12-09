@@ -89,7 +89,8 @@ class EventManageScreen extends ConsumerWidget {
                 context,
                 icon: Icons.edit_rounded,
                 label: 'Edit event',
-                enabled: event.status == EventStatus.draft ||
+                enabled:
+                    event.status == EventStatus.draft ||
                     event.status == EventStatus.rejected,
                 hint: 'Only drafts and rejected events can be edited.',
                 onTap: () => context.push(AppRoutes.editEventPath(event.id)),
@@ -98,41 +99,34 @@ class EventManageScreen extends ConsumerWidget {
                 context,
                 icon: Icons.people_rounded,
                 label: 'Registrations & attendees',
-                onTap: () => context.push(
-                  AppRoutes.eventRegistrationsPath(event.id),
-                ),
+                onTap: () =>
+                    context.push(AppRoutes.eventRegistrationsPath(event.id)),
               ),
               _action(
                 context,
                 icon: Icons.bar_chart_rounded,
                 label: 'Attendance report',
-                onTap: () => context.push(
-                  AppRoutes.attendanceReportPath(event.id),
-                ),
+                onTap: () =>
+                    context.push(AppRoutes.attendanceReportPath(event.id)),
               ),
               _action(
                 context,
                 icon: Icons.volunteer_activism_rounded,
                 label: 'Volunteers',
-                onTap: () => context.push(
-                  AppRoutes.volunteersPath(event.id),
-                ),
+                onTap: () => context.push(AppRoutes.volunteersPath(event.id)),
               ),
               _action(
                 context,
                 icon: Icons.event_seat_rounded,
                 label: 'Request additional seats',
-                onTap: () => context.push(
-                  AppRoutes.seatRequestPath(event.id),
-                ),
+                onTap: () => context.push(AppRoutes.seatRequestPath(event.id)),
               ),
               _action(
                 context,
                 icon: Icons.star_rounded,
                 label: 'View feedback',
-                onTap: () => context.push(
-                  AppRoutes.organizerFeedbackPath(event.id),
-                ),
+                onTap: () =>
+                    context.push(AppRoutes.organizerFeedbackPath(event.id)),
               ),
               _action(
                 context,
@@ -141,8 +135,7 @@ class EventManageScreen extends ConsumerWidget {
                 enabled: event.isApproved,
                 hint: 'Only approved events can be shared.',
                 onTap: () {
-                  final link =
-                      '${AppConfig.publicEventLinkBase}/${event.id}';
+                  final link = AppConfig.eventLink(event.id);
                   ShareService().shareEventLink(event, link);
                 },
               ),
@@ -152,9 +145,7 @@ class EventManageScreen extends ConsumerWidget {
                 label: 'Scan tickets',
                 enabled: event.isApproved,
                 hint: 'Scanning is available for approved events.',
-                onTap: () => context.push(
-                  AppRoutes.scannerPath(event.id),
-                ),
+                onTap: () => context.push(AppRoutes.scannerPath(event.id)),
               ),
               const VSpace(AppDimensions.lg),
               if (event.status != EventStatus.cancelled)
@@ -174,9 +165,7 @@ class EventManageScreen extends ConsumerWidget {
                     );
                     if (!confirmed || !context.mounted) return;
                     try {
-                      await ref
-                          .read(eventRepositoryProvider)
-                          .cancel(event.id);
+                      await ref.read(eventRepositoryProvider).cancel(event.id);
                       ref.invalidate(eventDetailProvider(eventId));
                       ref.invalidate(myEventsProvider);
                       if (context.mounted) {
@@ -216,9 +205,7 @@ class EventManageScreen extends ConsumerWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: enabled
-                    ? AppColors.primarySoft
-                    : AppColors.surfaceMuted,
+                color: enabled ? AppColors.primarySoft : AppColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
               ),
               child: Icon(

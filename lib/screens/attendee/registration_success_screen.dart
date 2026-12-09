@@ -45,8 +45,7 @@ class RegistrationSuccessScreen extends ConsumerWidget {
                 final ticket = snapshot.data;
                 if (ticket == null) {
                   return const ErrorState(
-                    message:
-                        'Ticket not found. Please check My Tickets.',
+                    message: 'Ticket not found. Please check My Tickets.',
                   );
                 }
                 return SingleChildScrollView(
@@ -67,8 +66,7 @@ class RegistrationSuccessScreen extends ConsumerWidget {
                       ),
                       const VSpace(AppDimensions.sm),
                       Text(
-                        'A confirmation has been sent. '
-                        'Show this QR code at the entrance.',
+                        'Your ticket is ready. Show this QR code at the entrance.',
                         style: AppTextStyles.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
@@ -78,13 +76,19 @@ class RegistrationSuccessScreen extends ConsumerWidget {
                       AppButton(
                         label: 'View my tickets',
                         icon: Icons.confirmation_number_rounded,
-                        onPressed: () => context.go(AppRoutes.home),
+                        onPressed: () {
+                          ref.read(bottomNavIndexProvider.notifier).state = 1;
+                          context.go(AppRoutes.home);
+                        },
                       ),
                       const VSpace(AppDimensions.sm),
                       AppButton(
                         label: 'Back to home',
                         variant: AppButtonVariant.outline,
-                        onPressed: () => context.go(AppRoutes.home),
+                        onPressed: () {
+                          ref.read(bottomNavIndexProvider.notifier).state = 0;
+                          context.go(AppRoutes.home);
+                        },
                       ),
                     ],
                   ),

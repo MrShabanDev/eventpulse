@@ -11,6 +11,9 @@ class Ticket {
     required this.status,
     this.eventTitle,
     this.eventDate,
+    this.eventStartTime,
+    this.eventEndTime,
+    this.eventVenue,
     this.attendeeName,
     this.checkedInAt,
     this.createdAt,
@@ -23,6 +26,9 @@ class Ticket {
   final TicketStatus status;
   final String? eventTitle;
   final DateTime? eventDate;
+  final DateTime? eventStartTime;
+  final DateTime? eventEndTime;
+  final String? eventVenue;
   final String? attendeeName;
   final DateTime? checkedInAt;
   final DateTime? createdAt;
@@ -55,9 +61,10 @@ class Ticket {
       eventDate: event?['event_date'] == null
           ? null
           : DateTime.tryParse(event!['event_date'] as String),
-      attendeeName: registration?['profiles'] is Map
-          ? (registration!['profiles'] as Map)['full_name'] as String?
-          : null,
+      eventStartTime: DateTime.tryParse(event?['start_time'] as String? ?? ''),
+      eventEndTime: DateTime.tryParse(event?['end_time'] as String? ?? ''),
+      eventVenue: event?['venue'] as String?,
+      attendeeName: asMap(registration?['profiles'])?['full_name'] as String?,
       checkedInAt: checkIn?['checked_in_at'] == null
           ? null
           : DateTime.tryParse(checkIn!['checked_in_at'] as String),

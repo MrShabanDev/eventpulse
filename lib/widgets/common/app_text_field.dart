@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_dimensions.dart';
-import '../../core/theme/app_text_styles.dart';
+import '../ep/ep_field.dart';
 
-/// Single text-field component (normal + password variants).
-class AppTextField extends StatefulWidget {
+/// Compatibility adapter for the shared EP labelled form field.
+class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
     required this.controller,
@@ -37,48 +36,19 @@ class AppTextField extends StatefulWidget {
   final Iterable<String>? autofillHints;
 
   @override
-  State<AppTextField> createState() => _AppTextFieldState();
-}
-
-class _AppTextFieldState extends State<AppTextField> {
-  bool _obscure = true;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(widget.label, style: AppTextStyles.label),
-        const SizedBox(height: AppDimensions.sm),
-        TextFormField(
-          controller: widget.controller,
-          validator: widget.validator,
-          keyboardType: widget.keyboardType ??
-              (widget.isMultiline
-                  ? TextInputType.multiline
-                  : TextInputType.text),
-          obscureText: widget.isPassword && _obscure,
-          maxLines: widget.maxLines,
-          minLines: widget.isMultiline ? 3 : 1,
-          enabled: widget.enabled,
-          autofillHints: widget.autofillHints,
-          onFieldSubmitted: widget.onSubmitted,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            prefixIcon: widget.prefixIcon != null
-                ? Icon(widget.prefixIcon)
-                : null,
-            suffixIcon: widget.isPassword
-                ? IconButton(
-                    icon: Icon(
-                      _obscure ? Icons.visibility_off : Icons.visibility,
-                    ),
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                  )
-                : widget.suffixIcon,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => EPTextField(
+    controller: controller,
+    label: label,
+    hint: hint,
+    validator: validator,
+    keyboardType: keyboardType,
+    isPassword: isPassword,
+    isMultiline: isMultiline,
+    maxLines: maxLines,
+    prefixIcon: prefixIcon,
+    suffixIcon: suffixIcon,
+    onSubmitted: onSubmitted,
+    enabled: enabled,
+    autofillHints: autofillHints,
+  );
 }

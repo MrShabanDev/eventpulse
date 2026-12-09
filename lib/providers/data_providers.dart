@@ -3,6 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/app_event.dart';
 import '../models/category.dart';
 import '../models/enums.dart';
+import '../models/registration.dart';
+import '../models/ticket.dart';
+import '../models/app_notification.dart';
+import '../models/volunteer_assignment.dart';
+import '../models/seat_request.dart';
+import '../models/event_report.dart';
+import '../models/platform_setting.dart';
+import '../models/audit_record.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/category_repository.dart';
 import '../repositories/event_repository.dart';
@@ -69,14 +77,18 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 final approvedEventsProvider = FutureProvider<List<AppEvent>>((ref) async {
   final query = ref.watch(searchQueryProvider);
   final categoryId = ref.watch(selectedCategoryProvider);
-  return ref.watch(eventRepositoryProvider).listApproved(
+  return ref
+      .watch(eventRepositoryProvider)
+      .listApproved(
         search: query.isEmpty ? null : query,
         categoryId: categoryId,
       );
 });
 
-final eventDetailProvider =
-    FutureProvider.family<AppEvent, String>((ref, eventId) async {
+final eventDetailProvider = FutureProvider.family<AppEvent, String>((
+  ref,
+  eventId,
+) async {
   return ref.watch(eventRepositoryProvider).getById(eventId);
 });
 
@@ -86,23 +98,27 @@ final myEventsProvider = FutureProvider<List<AppEvent>>((ref) async {
   return ref.watch(eventRepositoryProvider).listMine(user.id);
 });
 
-final myRegistrationsProvider = FutureProvider.autoDispose((ref) async {
+final myRegistrationsProvider = FutureProvider.autoDispose<List<Registration>>((
+  ref,
+) async {
   final user = ref.watch(currentUserProvider);
   if (user == null) return [];
   return ref.watch(registrationRepositoryProvider).myRegistrations(user.id);
 });
 
-final myTicketsProvider = FutureProvider.autoDispose((ref) async {
+final myTicketsProvider = FutureProvider.autoDispose<List<Ticket>>((ref) async {
   final user = ref.watch(currentUserProvider);
   if (user == null) return [];
   return ref.watch(registrationRepositoryProvider).myTickets(user.id);
 });
 
-final notificationsProvider = FutureProvider.autoDispose((ref) async {
-  final user = ref.watch(currentUserProvider);
-  if (user == null) return [];
-  return ref.watch(notificationRepositoryProvider).myNotifications(user.id);
-});
+final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
+  (ref) async {
+    final user = ref.watch(currentUserProvider);
+    if (user == null) return [];
+    return ref.watch(notificationRepositoryProvider).myNotifications(user.id);
+  },
+);
 
 final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
   final user = ref.watch(currentUserProvider);
@@ -110,38 +126,45 @@ final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
   return ref.watch(notificationRepositoryProvider).unreadCount(user.id);
 });
 
-final myAssignmentsProvider = FutureProvider.autoDispose((ref) async {
-  final user = ref.watch(currentUserProvider);
-  if (user == null) return [];
-  return ref.watch(volunteerRepositoryProvider).myAssignments(user.id);
+final myAssignmentsProvider =
+    FutureProvider.autoDispose<List<VolunteerAssignment>>((ref) async {
+      final user = ref.watch(currentUserProvider);
+      if (user == null) return [];
+      return ref.watch(volunteerRepositoryProvider).myAssignments(user.id);
+    });
+
+final pendingReviewProvider = FutureProvider.autoDispose<List<AppEvent>>((
+  ref,
+) async {
+  return ref
+      .watch(eventRepositoryProvider)
+      .listByStatus(EventStatus.pendingReview);
 });
 
-final pendingReviewProvider = FutureProvider.autoDispose<List<AppEvent>>(
-  (ref) async {
-    return ref
-        .watch(eventRepositoryProvider)
-        .listByStatus(EventStatus.pendingReview);
-  },
-);
+final pendingSeatRequestsProvider =
+    FutureProvider.autoDispose<List<SeatRequest>>((ref) async {
+      return ref.watch(adminRepositoryProvider).pendingSeatRequests();
+    });
 
-final pendingSeatRequestsProvider = FutureProvider.autoDispose((ref) async {
-  return ref.watch(adminRepositoryProvider).pendingSeatRequests();
-});
-
-final openReportsProvider = FutureProvider.autoDispose((ref) async {
+final openReportsProvider = FutureProvider.autoDispose<List<EventReport>>((
+  ref,
+) async {
   return ref.watch(reportRepositoryProvider).listOpen();
 });
 
-final allCategoriesProvider = FutureProvider.autoDispose<List<Category>>(
-  (ref) async {
-    return ref.watch(adminRepositoryProvider).allCategories();
-  },
-);
-
-final platformSettingsProvider = FutureProvider.autoDispose((ref) async {
-  return ref.watch(adminRepositoryProvider).listSettings();
+final allCategoriesProvider = FutureProvider.autoDispose<List<Category>>((
+  ref,
+) async {
+  return ref.watch(adminRepositoryProvider).allCategories();
 });
 
-final auditLogProvider = FutureProvider.autoDispose((ref) async {
+final platformSettingsProvider =
+    FutureProvider.autoDispose<List<PlatformSetting>>((ref) async {
+      return ref.watch(adminRepositoryProvider).listSettings();
+    });
+
+final auditLogProvider = FutureProvider.autoDispose<List<AuditRecord>>((
+  ref,
+) async {
   return ref.watch(adminRepositoryProvider).auditLog();
 });

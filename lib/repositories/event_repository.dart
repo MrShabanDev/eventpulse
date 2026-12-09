@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/app_config.dart';
@@ -20,17 +22,18 @@ class EventRepository extends BaseRepository {
         .from('events')
         .select(_selectWithJoins)
         .eq('status', EventStatus.approved.value)
-        .gte('event_date', DateTime.now().toIso8601String())
-        .order('event_date', ascending: true);
+        .gte('event_date', DateTime.now().toIso8601String().substring(0, 10));
 
     if (categoryId != null && categoryId.isNotEmpty) {
       query = query.eq('category_id', categoryId);
     }
     if (search != null && search.trim().isNotEmpty) {
       final q = search.trim();
-      query = query.or('title.ilike.%$q%,description.ilike.%$q%,venue.ilike.%$q%');
+      query = query.or(
+        'title.ilike.%$q%,description.ilike.%$q%,venue.ilike.%$q%',
+      );
     }
-    final rows = await query.limit(100);
+    final rows = await query.order('event_date', ascending: true).limit(100);
     return rows.map(AppEvent.fromJson).toList();
   }
 
@@ -64,17 +67,17 @@ class EventRepository extends BaseRepository {
   }
 
   Future<void> update(AppEvent event) async {
-    await client
-        .from('events')
-        .update(event.toJson())
-        .eq('id', event.id);
+    await client.from('events').update(event.toJson()).eq('id', event.id);
   }
 
   /// Draft/Rejected → Pending Review (UC-01, UC-02).
   /// Validates completeness server-side via the `submit_event_for_review`
   /// RPC so a half-filled event can never be published for review.
   Future<void> submitForReview(String eventId) async {
-    await client.rpc('submit_event_for_review', params: {'p_event_id': eventId});
+    await client.rpc(
+      'submit_event_for_review',
+      params: {'p_event_id': eventId},
+    );
   }
 
   /// Authorized cancel: invalidates tickets + notifies (FR-EVT-13/14).
@@ -87,18 +90,17 @@ class EventRepository extends BaseRepository {
   /// (NFR-PRV-03) — see README storage policy.
   Future<String> uploadPoster({
     required String eventId,
-    required List<int> bytes,
+    required Uint8List bytes,
     required String contentType,
     required String extension,
   }) async {
     final path = '$eventId/poster.$extension';
-    await client.storage.from(AppConfig.posterBucket).uploadBinary(
+    await client.storage
+        .from(AppConfig.posterBucket)
+        .uploadBinary(
           path,
           bytes,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: true,
-          ),
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
         );
     return client.storage.from(AppConfig.posterBucket).getPublicUrl(path);
   }

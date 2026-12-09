@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/app_config.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_colors.dart';
 import 'providers/auth_provider.dart';
 import 'routing/app_router.dart';
 
@@ -23,9 +24,7 @@ Future<void> main() async {
   // the setup screen) when Firebase/Supabase are not yet configured.
   try {
     await Firebase.initializeApp();
-    FirebaseMessaging.onBackgroundMessage(
-      _firebaseMessagingBackgroundHandler,
-    );
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   } catch (e) {
     debugPrint('Firebase init skipped: $e');
   }
@@ -54,6 +53,10 @@ class EventPulseApp extends ConsumerWidget {
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      builder: (context, child) => DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+        child: child ?? const SizedBox.shrink(),
+      ),
       routerConfig: router,
     );
   }

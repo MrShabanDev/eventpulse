@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,58 +13,94 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/extensions.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/result.dart';
+import '../../models/app_event.dart';
 import '../../models/enums.dart';
+import '../../models/ticket.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
-import '../../widgets/common/app_button.dart';
-import '../../widgets/common/app_card.dart';
-import '../../widgets/common/error_state.dart';
-import '../../widgets/common/loading_state.dart';
 import '../../widgets/common/poster_image.dart';
-import '../../widgets/common/section_header.dart';
-import '../../widgets/common/status_badge.dart';
+import '../../widgets/ep/ep.dart';
 
-/// Event details (FR-REG-04): title, description, category, date/time,
-/// venue, poster, organizer, contact, availability + actions
-/// (register, calendar, share, report).
+/// Batch 1 event details with live event, registration and ticket data.
 class EventDetailsScreen extends ConsumerWidget {
   const EventDetailsScreen({super.key, required this.eventId});
-
   final String eventId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final eventAsync = ref.watch(eventDetailProvider(eventId));
     final user = ref.watch(currentUserProvider);
+    final tickets = ref.watch(myTicketsProvider);
 
-    return Scaffold(
-      body: eventAsync.when(
-        data: (event) {
-          return CustomScrollView(
+    return eventAsync.when(
+      loading: () => const Scaffold(
+        appBar: _LoadingAppBar(),
+        body: EPSpinner(message: 'Loading event…'),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(),
+        body: EPErrorState(
+          message: ErrorMessages.friendly(error),
+          onRetry: () => ref.invalidate(eventDetailProvider(eventId)),
+        ),
+      ),
+      data: (event) {
+        Ticket? existing;
+        for (final ticket in tickets.valueOrNull ?? <Ticket>[]) {
+          if (ticket.eventId == event.id &&
+              ticket.status != TicketStatus.invalidated) {
+            existing = ticket;
+            break;
+          }
+        }
+        final currentTicket = existing;
+        final canRegister =
+            event.isApproved && !event.isFull && event.isUpcoming;
+        final canManage =
+            user?.id == event.organizerId || user?.role == UserRole.admin;
+        final progress = event.capacity <= 0
+            ? 0.0
+            : (event.registrationCount / event.capacity)
+                  .clamp(0.0, 1.0)
+                  .toDouble();
+        final seats = event.seatsLeft.clamp(
+          0,
+          event.capacity > 0 ? event.capacity : 0,
+        );
+
+        return Scaffold(
+          body: CustomScrollView(
             slivers: [
               SliverAppBar(
                 expandedHeight: 260,
                 pinned: true,
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.deepTeal,
+                foregroundColor: AppColors.white,
                 actions: [
                   IconButton(
-                    icon: const Icon(Icons.share_rounded),
-                    onPressed: () {
-                      final link =
-                          '${AppConfig.publicEventLinkBase}/${event.id}';
-                      ShareService().shareEventLink(event, link);
+                    tooltip: 'Share event',
+                    icon: const Icon(Icons.ios_share_rounded),
+                    onPressed: () async {
+                      try {
+                        await ShareService().shareEventLink(
+                          event,
+                          AppConfig.eventLink(event.id),
+                        );
+                      } catch (error) {
+                        if (context.mounted)
+                          context.showError(ErrorMessages.friendly(error));
+                      }
                     },
                   ),
                   PopupMenuButton<String>(
+                    tooltip: 'More event actions',
                     onSelected: (value) {
-                      if (value == 'report') {
+                      if (value == 'report')
                         context.push(AppRoutes.reportEventPath(event.id));
-                      }
                     },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
                         value: 'report',
                         child: Text('Report this event'),
                       ),
@@ -70,262 +108,411 @@ class EventDetailsScreen extends ConsumerWidget {
                   ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
-                  background: PosterImage(url: event.posterUrl, height: 260),
+                  background: Hero(
+                    tag: 'event-hero-${event.id}',
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        PosterImage(url: event.posterUrl, height: 260),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                AppColors.abyss.withOpacity(0.35),
+                                AppColors.abyss.withOpacity(0.75),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Center(child: _HeroDate(event: event)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppDimensions.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (event.categoryName != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppDimensions.md,
-                                vertical: AppDimensions.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primarySoft,
-                                borderRadius: BorderRadius.circular(
-                                  AppDimensions.radiusFull,
-                                ),
-                              ),
-                              child: Text(
-                                event.categoryName!,
-                                style: AppTextStyles.caption.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          const Spacer(),
-                          StatusBadge(status: event.status),
-                        ],
-                      ),
-                      const VSpace(AppDimensions.md),
-                      Text(event.title, style: AppTextStyles.displayMedium),
-                      const VSpace(AppDimensions.sm),
-                      Text(event.description, style: AppTextStyles.bodyMedium),
-                      const VSpace(AppDimensions.lg),
-                      AppCard(
-                        child: Column(
-                          children: [
-                            _row(
-                              Icons.calendar_today_rounded,
-                              'Date',
-                              Formatters.date(event.date),
-                            ),
-                            const Divider(),
-                            _row(
-                              Icons.schedule_rounded,
-                              'Time',
-                              Formatters.dateRange(
-                                event.startTime,
-                                event.endTime,
-                              ),
-                            ),
-                            const Divider(),
-                            _row(
-                              Icons.location_on_outlined,
-                              'Venue',
-                              event.venue,
-                            ),
-                            const Divider(),
-                            _row(
-                              Icons.person_outline_rounded,
-                              'Organizer',
-                              event.organizerName ?? '—',
-                            ),
-                            if (event.contactEmail != null) ...[
-                              const Divider(),
-                              _row(
-                                Icons.email_outlined,
-                                'Contact',
-                                event.contactEmail!,
-                              ),
-                            ],
-                            if (event.contactPhone != null) ...[
-                              const Divider(),
-                              _row(
-                                Icons.phone_outlined,
-                                'Phone',
-                                event.contactPhone!,
-                              ),
-                            ],
-                          ],
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Container(
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(28),
                         ),
                       ),
-                      const VSpace(AppDimensions.lg),
-                      AppCard(
-                        child: Row(
-                          children: [
-                            Expanded(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (event.isApproved &&
+                                  !event.isFull &&
+                                  event.isUpcoming)
+                                EPPill.approved('Open')
+                              else if (event.isFull)
+                                EPPill.full('Event full')
+                              else
+                                EPStatusBadge(status: event.status),
+                              EPPill.neutral(
+                                'Free entry',
+                                icon: Icons.confirmation_number_outlined,
+                              ),
+                              if (event.categoryName != null)
+                                EPPill.neutral(event.categoryName!),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(event.title, style: AppTextStyles.h1),
+                          const SizedBox(height: 12),
+                          EPPill.neutral(
+                            Formatters.countdown(event.startTime),
+                            icon: Icons.schedule_rounded,
+                          ),
+                          const SizedBox(height: 20),
+                          EPDarkCard(
+                            padding: const EdgeInsets.all(18),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  height: 60,
+                                  width: 60,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      SizedBox.expand(
+                                        child: CircularProgressIndicator(
+                                          value: progress,
+                                          strokeWidth: 6,
+                                          backgroundColor: AppColors.glassDark,
+                                          color: AppColors.mint,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${(progress * 100).round()}%',
+                                        style: AppTextStyles.label.copyWith(
+                                          color: AppColors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '$seats spots left',
+                                        style: AppTextStyles.h2.copyWith(
+                                          color: AppColors.white,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${event.registrationCount} of ${event.capacity} registered',
+                                        style: AppTextStyles.onBrandSmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final columns = constraints.maxWidth < 310
+                                  ? 1
+                                  : 3;
+                              final width =
+                                  (constraints.maxWidth - (columns - 1) * 8) /
+                                  columns;
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _DetailTile(
+                                    width: width,
+                                    icon: Icons.calendar_today_outlined,
+                                    title: Formatters.dateShort(event.date),
+                                    subtitle: Formatters.time(event.startTime),
+                                  ),
+                                  _DetailTile(
+                                    width: width,
+                                    icon: Icons.place_outlined,
+                                    title: 'Venue',
+                                    subtitle: event.venue,
+                                  ),
+                                  _DetailTile(
+                                    width: width,
+                                    icon: Icons.confirmation_number_outlined,
+                                    title: 'Free',
+                                    subtitle: 'Entry pass',
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          EPCard(
+                            color: AppColors.mist,
+                            elevated: false,
+                            child: Row(
+                              children: [
+                                EPAvatar(
+                                  name: event.organizerName ?? 'Organizer',
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        event.organizerName ?? 'Organizer',
+                                        style: AppTextStyles.title,
+                                      ),
+                                      Text(
+                                        'Event organizer',
+                                        style: AppTextStyles.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          Text('About this event', style: AppTextStyles.h2),
+                          const SizedBox(height: 8),
+                          Text(event.description, style: AppTextStyles.body),
+                          const SizedBox(height: 16),
+                          Text('Time', style: AppTextStyles.label),
+                          Text(
+                            '${Formatters.time(event.startTime)} – ${Formatters.time(event.endTime)}',
+                            style: AppTextStyles.bodyMedium,
+                          ),
+                          if (event.contactEmail != null &&
+                              event.contactEmail!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text('Contact email', style: AppTextStyles.label),
+                            Text(
+                              event.contactEmail!,
+                              style: AppTextStyles.bodyMedium,
+                            ),
+                          ],
+                          if (event.contactPhone != null &&
+                              event.contactPhone!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text('Contact phone', style: AppTextStyles.label),
+                            Text(
+                              event.contactPhone!,
+                              style: AppTextStyles.bodyMedium,
+                            ),
+                          ],
+                          if (event.status == EventStatus.rejected &&
+                              event.rejectionReason != null) ...[
+                            const SizedBox(height: 16),
+                            EPCard(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Availability',
-                                    style: AppTextStyles.label,
+                                    'Rejection reason',
+                                    style: AppTextStyles.title,
                                   ),
-                                  const VSpace(4),
                                   Text(
-                                    Formatters.seatsLeftLabel(
-                                      capacity: event.capacity,
-                                      taken: event.registrationCount,
-                                    ),
+                                    event.rejectionReason!,
                                     style: AppTextStyles.bodyMedium,
                                   ),
                                 ],
                               ),
                             ),
-                            SizedBox(
-                              width: 120,
-                              child: LinearProgressIndicator(
-                                value: event.capacity == 0
-                                    ? 0
-                                    : event.registrationCount /
-                                        event.capacity,
-                                minHeight: 8,
-                                borderRadius: BorderRadius.circular(
-                                  AppDimensions.radiusFull,
-                                ),
+                          ],
+                          const SizedBox(height: 24),
+                          EPOutlineButton(
+                            label: 'Add to calendar',
+                            icon: Icons.calendar_month_outlined,
+                            onPressed: () async {
+                              try {
+                                final ok = await CalendarService().addEvent(
+                                  event,
+                                );
+                                if (context.mounted) {
+                                  if (ok) {
+                                    context.showInfo(
+                                      'Calendar action completed.',
+                                    );
+                                  } else {
+                                    context.showError(
+                                      'Could not open the calendar.',
+                                    );
+                                  }
+                                }
+                              } catch (error) {
+                                if (context.mounted)
+                                  context.showError(
+                                    ErrorMessages.friendly(error),
+                                  );
+                              }
+                            },
+                          ),
+                          if (canManage) ...[
+                            const SizedBox(height: 12),
+                            EPOutlineButton(
+                              label: 'Manage event',
+                              icon: Icons.settings_outlined,
+                              onPressed: () => context.push(
+                                AppRoutes.eventManagePath(event.id),
                               ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
-                      if (event.rejectionReason != null &&
-                          event.status == EventStatus.rejected) ...[
-                        const VSpace(AppDimensions.lg),
-                        AppCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Rejection reason',
-                                style: AppTextStyles.label.copyWith(
-                                  color: AppColors.error,
-                                ),
-                              ),
-                              const VSpace(AppDimensions.sm),
-                              Text(
-                                event.rejectionReason!,
-                                style: AppTextStyles.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const VSpace(AppDimensions.xxl),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ],
-          );
-        },
-        loading: () => const LoadingState(message: 'Loading event…'),
-        error: (e, _) => ErrorState(
-          message: ErrorMessages.friendly(e),
-          onRetry: () => ref.invalidate(eventDetailProvider(eventId)),
-        ),
-      ),
-      bottomNavigationBar: eventAsync.maybeWhen(
-        data: (event) {
-          final isOrganizer = user?.id == event.organizerId;
-          final isAdmin = user?.role == UserRole.admin;
-          final canRegister =
-              event.isApproved && !event.isFull && event.isUpcoming;
-
-          return SafeArea(
+          ),
+          bottomNavigationBar: SafeArea(
+            top: false,
             child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isOrganizer || isAdmin)
-                    AppButton(
-                      label: 'Manage event',
-                      icon: Icons.settings_rounded,
-                      variant: AppButtonVariant.outline,
-                      onPressed: () => context.push(
-                        AppRoutes.eventManagePath(event.id),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+              child: EPCtaBar(
+                child: Row(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Entry', style: AppTextStyles.caption),
+                        Text('Free', style: AppTextStyles.h2),
+                      ],
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: EPPrimaryButton(
+                        label: currentTicket != null
+                            ? 'View ticket'
+                            : canRegister
+                            ? 'Register'
+                            : event.isFull
+                            ? 'Event full'
+                            : 'Registration closed',
+                        trailingIcon: currentTicket != null || canRegister
+                            ? Icons.arrow_forward_rounded
+                            : null,
+                        onPressed: currentTicket != null
+                            ? () => context.push(
+                                AppRoutes.ticketDetailPath(currentTicket.id),
+                              )
+                            : canRegister
+                            ? () => context.push(
+                                AppRoutes.registerEventPath(event.id),
+                              )
+                            : null,
                       ),
                     ),
-                  if (isOrganizer || isAdmin)
-                    const VSpace(AppDimensions.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppButton(
-                          label: 'Add to calendar',
-                          icon: Icons.calendar_month_rounded,
-                          variant: AppButtonVariant.secondary,
-                          onPressed: () async {
-                            final ok =
-                                await CalendarService().addEvent(event);
-                            if (context.mounted) {
-                              ok
-                                  ? context.showSuccess(
-                                      'Added to your calendar.')
-                                  : context.showError(
-                                      'Could not open calendar.');
-                            }
-                          },
-                        ),
-                      ),
-                      const HSpace(AppDimensions.md),
-                      Expanded(
-                        flex: 2,
-                        child: AppButton(
-                          label: canRegister
-                              ? 'Register (Free)'
-                              : event.isFull
-                                  ? 'Event Full'
-                                  : 'Registration Closed',
-                          icon: Icons.how_to_reg_rounded,
-                          onPressed: canRegister
-                              ? () => context.push(
-                                    AppRoutes.registerEventPath(event.id),
-                                  )
-                              : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          );
-        },
-        orElse: () => null,
-      ),
+          ),
+        );
+      },
     );
   }
+}
 
-  Widget _row(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppDimensions.sm),
-      child: Row(
+class _LoadingAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _LoadingAppBar();
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  @override
+  Widget build(BuildContext context) => AppBar();
+}
+
+class _HeroDate extends StatelessWidget {
+  const _HeroDate({required this.event});
+  final AppEvent event;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(28),
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 18),
+        decoration: BoxDecoration(
+          color: AppColors.glassDark,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: AppColors.glassBorderDark),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${event.date.day}',
+              style: AppTextStyles.display.copyWith(
+                color: AppColors.white,
+                fontSize: 50,
+                height: 1,
+              ),
+            ),
+            Text(
+              '${Formatters.monthShort(event.date).toUpperCase()} · ${Formatters.weekdayShort(event.date).toUpperCase()}',
+              style: AppTextStyles.label.copyWith(
+                color: AppColors.white,
+                letterSpacing: 1.5,
+              ),
+            ),
+            Text(
+              Formatters.time(event.startTime),
+              style: AppTextStyles.onBrandSmall,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _DetailTile extends StatelessWidget {
+  const _DetailTile({
+    required this.width,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+  final double width;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    child: EPCard(
+      elevated: false,
+      color: AppColors.accentSoft,
+      padding: const EdgeInsets.all(12),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppColors.primary),
-          const HSpace(AppDimensions.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppTextStyles.caption),
-                const SizedBox(height: 2),
-                Text(value, style: AppTextStyles.bodyMedium),
-              ],
-            ),
-          ),
+          Icon(icon, color: AppColors.teal),
+          const SizedBox(height: 12),
+          Text(title, style: AppTextStyles.label),
+          Text(subtitle, style: AppTextStyles.caption),
         ],
       ),
-    );
-  }
+    ),
+  );
 }

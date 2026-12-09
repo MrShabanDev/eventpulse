@@ -9,6 +9,8 @@ class Formatters {
   static final DateFormat _time = DateFormat('hh:mm a');
   static final DateFormat _dateTime = DateFormat('d MMM yyyy, hh:mm a');
   static final DateFormat _relative = DateFormat('d MMM, hh:mm a');
+  static final DateFormat _monthShort = DateFormat('MMM');
+  static final DateFormat _weekdayShort = DateFormat('EEE');
 
   static String date(DateTime? value) =>
       value == null ? '—' : _date.format(value);
@@ -17,18 +19,40 @@ class Formatters {
       value == null ? '—' : _dateShort.format(value);
 
   static String time(DateTime? value) =>
-      value == null ? '—' : _time.format(value);
+      value == null ? '—' : _time.format(value.toLocal());
 
   static String dateTime(DateTime? value) =>
-      value == null ? '—' : _dateTime.format(value);
+      value == null ? '—' : _dateTime.format(value.toLocal());
 
   static String relative(DateTime? value) =>
-      value == null ? '—' : _relative.format(value);
+      value == null ? '—' : _relative.format(value.toLocal());
+
+  static String monthShort(DateTime value) => _monthShort.format(value);
+
+  static String weekdayShort(DateTime value) => _weekdayShort.format(value);
 
   static String dateRange(DateTime? start, DateTime? end) {
     if (start == null) return '—';
     if (end == null) return date(start);
     return '${dateShort(start)} · ${time(start)} – ${time(end)}';
+  }
+
+  /// "Starts in 2d 04h" / "Started 3h ago" countdown label (Batch 1).
+  static String countdown(DateTime target) {
+    final diff = target.difference(DateTime.now());
+    if (diff.isNegative) {
+      final ago = -diff;
+      if (ago.inDays > 0) return 'Started ${ago.inDays}d ago';
+      if (ago.inHours > 0) return 'Started ${ago.inHours}h ago';
+      return 'Started ${ago.inMinutes}m ago';
+    }
+    if (diff.inDays > 0) {
+      final hours = diff.inHours % 24;
+      return 'Starts in ${diff.inDays}d ${hours.toString().padLeft(2, '0')}h';
+    }
+    if (diff.inHours > 0) return 'Starts in ${diff.inHours}h';
+    if (diff.inMinutes > 0) return 'Starts in ${diff.inMinutes}m';
+    return 'Starting now';
   }
 
   /// Attendance percentage per FR-RPT-04:

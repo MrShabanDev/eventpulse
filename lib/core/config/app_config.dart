@@ -36,8 +36,16 @@ class AppConfig {
   /// Point this at your hosted public event page when available.
   static const String publicEventLinkBase = String.fromEnvironment(
     'PUBLIC_EVENT_LINK_BASE',
-    defaultValue: 'https://eventpulse.app/e',
+    defaultValue: '',
   );
+
+  /// The public link is optional until a real public event page is deployed.
+  static String? eventLink(String eventId) {
+    final base = publicEventLinkBase.trim();
+    final uri = Uri.tryParse(base);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return '${base.replaceFirst(RegExp(r'/+$'), '')}/${Uri.encodeComponent(eventId)}';
+  }
 
   /// Whether Supabase has been configured for this build.
   static bool get isSupabaseConfigured =>

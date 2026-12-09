@@ -6,125 +6,165 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/result.dart';
+import '../../models/ticket.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
-import '../../widgets/common/app_card.dart';
-import '../../widgets/common/app_scaffold.dart';
-import '../../widgets/common/empty_state.dart';
-import '../../widgets/common/error_state.dart';
-import '../../widgets/common/loading_state.dart';
-import '../../widgets/common/section_header.dart';
+import '../../widgets/common/qr_ticket_view.dart';
+import '../../widgets/ep/ep.dart';
 
-/// My QR tickets (FR-REG-11, FR-TKT-03).
-class MyTicketsScreen extends ConsumerWidget {
+class MyTicketsScreen extends ConsumerStatefulWidget {
   const MyTicketsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ticketsAsync = ref.watch(myTicketsProvider);
+  ConsumerState<MyTicketsScreen> createState() => _MyTicketsScreenState();
+}
 
+class _MyTicketsScreenState extends ConsumerState<MyTicketsScreen> {
+  int _segment = 0;
+  String? _selectedId;
+
+  bool _isPast(Ticket ticket) {
+    final date = ticket.eventDate;
+    if (date == null) return false;
+    final now = DateTime.now();
+    return date.isBefore(DateTime(now.year, now.month, now.day));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tickets = ref.watch(myTicketsProvider);
+    final user = ref.watch(currentUserProvider);
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(myTicketsProvider),
-        child: CustomScrollView(
-          slivers: [
-            const SliverToBoxAdapter(
-              child: GradientHeader(
-                greeting: 'Your passes',
-                subtitle: 'My Tickets',
-              ),
-            ),
-            ticketsAsync.when(
-              data: (tickets) {
-                if (tickets.isEmpty) {
-                  return const SliverToBoxAdapter(
-                    child: EmptyState(
-                      title: 'No tickets yet',
-                      message:
-                          'Register for an event and your QR ticket will appear here.',
-                      icon: Icons.confirmation_number_outlined,
-                    ),
-                  );
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(myTicketsProvider);
+                try {
+                  await ref.read(myTicketsProvider.future);
+                } catch (_) {
+                  // The provider error state supplies a retry action.
                 }
-                return SliverPadding(
-                  padding: const EdgeInsets.all(AppDimensions.lg),
-                  sliver: SliverList.separated(
-                    itemCount: tickets.length,
-                    separatorBuilder: (_, __) =>
-                        const VSpace(AppDimensions.md),
-                    itemBuilder: (context, i) {
-                      final ticket = tickets[i];
-                      return AppCard(
-                        onTap: () => context.push(
-                          AppRoutes.ticketDetailPath(ticket.id),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: ticket.isUsed
-                                    ? const Color(0xFFE6F7F0)
-                                    : const Color(0xFFEEEBFF),
-                                borderRadius: BorderRadius.circular(
-                                  AppDimensions.radiusMd,
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                children: [
+                  Text('My tickets', style: AppTextStyles.h1),
+                  const SizedBox(height: 20),
+                  EPSegmentedControl(
+                    options: const ['Upcoming', 'Past'],
+                    selectedIndex: _segment,
+                    onChanged: (index) => setState(() {
+                      _segment = index;
+                      _selectedId = null;
+                    }),
+                  ),
+                  const SizedBox(height: 20),
+                  tickets.when(
+                    loading: () =>
+                        const EPLoadingState(message: 'Loading your tickets…'),
+                    error: (error, _) => EPErrorState(
+                      message: ErrorMessages.friendly(error),
+                      onRetry: () => ref.invalidate(myTicketsProvider),
+                    ),
+                    data: (all) {
+                      final visible = all
+                          .where((ticket) => _isPast(ticket) == (_segment == 1))
+                          .toList();
+                      if (visible.isEmpty) {
+                        return EPEmptyState(
+                          icon: Icons.confirmation_number_outlined,
+                          title: _segment == 0
+                              ? 'No upcoming tickets'
+                              : 'No past tickets',
+                          message: _segment == 0
+                              ? 'Register for an event and your ticket will appear here.'
+                              : 'Tickets for past events will appear here.',
+                          actionLabel: _segment == 0 ? 'Go to home' : null,
+                          onAction: _segment == 0
+                              ? () =>
+                                    ref
+                                            .read(
+                                              bottomNavIndexProvider.notifier,
+                                            )
+                                            .state =
+                                        0
+                              : null,
+                        );
+                      }
+                      final selected = visible.firstWhere(
+                        (ticket) => ticket.id == _selectedId,
+                        orElse: () => visible.first,
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          QrTicketView(
+                            ticket: selected,
+                            attendeeName: user?.fullName,
+                          ),
+                          const SizedBox(height: AppDimensions.md),
+                          EPTicketActions(ticket: selected),
+                          const SizedBox(height: 10),
+                          TextButton.icon(
+                            onPressed: () => context.push(
+                              AppRoutes.ticketDetailPath(selected.id),
+                            ),
+                            icon: const Icon(Icons.open_in_new_rounded),
+                            label: const Text('Ticket details and feedback'),
+                          ),
+                          if (visible.length > 1) ...[
+                            const SizedBox(height: 20),
+                            Text('Your other tickets', style: AppTextStyles.h2),
+                            const SizedBox(height: 10),
+                            for (final ticket in visible.where(
+                              (ticket) => ticket.id != selected.id,
+                            )) ...[
+                              EPCard(
+                                onTap: () =>
+                                    setState(() => _selectedId = ticket.id),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.confirmation_number_outlined,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            ticket.eventTitle ?? 'Event',
+                                            style: AppTextStyles.title,
+                                          ),
+                                          Text(
+                                            Formatters.date(ticket.eventDate),
+                                            style: AppTextStyles.caption,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(Icons.chevron_right_rounded),
+                                  ],
                                 ),
                               ),
-                              child: Icon(
-                                ticket.isUsed
-                                    ? Icons.check_circle_rounded
-                                    : Icons.qr_code_rounded,
-                                color: ticket.isUsed
-                                    ? const Color(0xFF10B981)
-                                    : const Color(0xFF5B4BDB),
-                              ),
-                            ),
-                            const HSpace(AppDimensions.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    ticket.eventTitle ?? 'Event',
-                                    style: AppTextStyles.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    Formatters.date(ticket.eventDate),
-                                    style: AppTextStyles.bodySmall,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    ticket.isUsed
-                                        ? 'Checked in'
-                                        : 'Tap to view QR code',
-                                    style: AppTextStyles.caption,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right_rounded),
+                              const SizedBox(height: 10),
+                            ],
                           ],
-                        ),
+                        ],
                       );
                     },
                   ),
-                );
-              },
-              loading: () => const SliverToBoxAdapter(
-                child: LoadingState(message: 'Loading tickets…'),
-              ),
-              error: (e, _) => SliverToBoxAdapter(
-                child: ErrorState(
-                  message: ErrorMessages.friendly(e),
-                  onRetry: () => ref.invalidate(myTicketsProvider),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

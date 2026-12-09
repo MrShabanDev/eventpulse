@@ -1,6 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../models/enums.dart';
 import '../models/registration.dart';
 import '../models/ticket.dart';
 import 'base_repository.dart';
@@ -26,26 +25,25 @@ class RegistrationRepository extends BaseRepository {
   Future<Ticket?> existingTicket(String eventId, String attendeeId) async {
     final rows = await client
         .from('registrations')
-        .select('*, tickets(*), events(title, event_date, poster_url)')
+        .select(
+          '*, tickets(*), events(title, event_date, start_time, end_time, venue), profiles!registrations_attendee_id_fkey(full_name)',
+        )
         .eq('event_id', eventId)
         .eq('attendee_id', attendeeId)
         .eq('status', 'confirmed')
         .limit(1);
     if (rows.isEmpty) return null;
-    final reg = Registration.fromJson(rows.first);
-    if (reg.ticketCode == null) return null;
-    return Ticket(
-      id: reg.id,
-      registrationId: reg.id,
-      eventId: eventId,
-      ticketCode: reg.ticketCode!,
-      status: reg.isConfirmed
-          ? (reg.checkedIn ? TicketStatus.used : TicketStatus.valid)
-          : TicketStatus.invalidated,
-      eventTitle: reg.eventTitle,
-      eventDate: reg.eventDate,
-      attendeeName: reg.attendeeName,
-    );
+    final row = rows.first;
+    final related = row['tickets'];
+    final rawTicket = related is List
+        ? (related.isEmpty ? null : related.first)
+        : related;
+    if (rawTicket is! Map) return null;
+    return Ticket.fromJson({
+      ...Map<String, dynamic>.from(rawTicket),
+      'events': row['events'],
+      'registrations': {'profiles': row['profiles']},
+    });
   }
 
   Future<List<Registration>> myRegistrations(String attendeeId) async {
@@ -66,7 +64,7 @@ class RegistrationRepository extends BaseRepository {
     final rows = await client
         .from('tickets')
         .select(
-          '*, events(title, event_date), '
+          '*, events(title, event_date, start_time, end_time, venue), '
           'registrations!inner(attendee_id, profiles!registrations_attendee_id_fkey(full_name)), '
           'check_ins(checked_in_at)',
         )

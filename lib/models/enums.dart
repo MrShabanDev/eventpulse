@@ -7,11 +7,11 @@ extension UserRoleX on UserRole {
   String get value => name;
 
   String get label => switch (this) {
-        UserRole.attendee => 'Attendee',
-        UserRole.organizer => 'Organizer',
-        UserRole.volunteer => 'Volunteer',
-        UserRole.admin => 'Administrator',
-      };
+    UserRole.attendee => 'Attendee',
+    UserRole.organizer => 'Organizer',
+    UserRole.volunteer => 'Volunteer',
+    UserRole.admin => 'Administrator',
+  };
 
   static UserRole fromValue(String? value) {
     return UserRole.values.firstWhere(
@@ -24,10 +24,11 @@ extension UserRoleX on UserRole {
 enum AccountStatus { active, suspended, deletionRequested, deleted }
 
 extension AccountStatusX on AccountStatus {
-  String get value => name;
+  String get value =>
+      this == AccountStatus.deletionRequested ? 'deletion_requested' : name;
   static AccountStatus fromValue(String? value) {
     return AccountStatus.values.firstWhere(
-      (s) => s.name == value,
+      (s) => s.value == value || s.name == value,
       orElse: () => AccountStatus.active,
     );
   }
@@ -36,19 +37,20 @@ extension AccountStatusX on AccountStatus {
 enum EventStatus { draft, pendingReview, approved, rejected, cancelled }
 
 extension EventStatusX on EventStatus {
-  String get value => name;
+  String get value =>
+      this == EventStatus.pendingReview ? 'pending_review' : name;
 
   String get label => switch (this) {
-        EventStatus.draft => 'Draft',
-        EventStatus.pendingReview => 'Pending Review',
-        EventStatus.approved => 'Approved',
-        EventStatus.rejected => 'Rejected',
-        EventStatus.cancelled => 'Cancelled',
-      };
+    EventStatus.draft => 'Draft',
+    EventStatus.pendingReview => 'Pending Review',
+    EventStatus.approved => 'Approved',
+    EventStatus.rejected => 'Rejected',
+    EventStatus.cancelled => 'Cancelled',
+  };
 
   static EventStatus fromValue(String? value) {
     return EventStatus.values.firstWhere(
-      (s) => s.name == value,
+      (s) => s.value == value || s.name == value,
       orElse: () => EventStatus.draft,
     );
   }
@@ -101,10 +103,18 @@ enum NotificationType {
 }
 
 extension NotificationTypeX on NotificationType {
-  String get value => name;
+  String get value => switch (this) {
+    NotificationType.registrationConfirmed => 'registration_confirmed',
+    NotificationType.eventReminder => 'event_reminder',
+    NotificationType.eventUpdated => 'event_updated',
+    NotificationType.eventCancelled => 'event_cancelled',
+    NotificationType.reviewDecision => 'review_decision',
+    NotificationType.seatRequestDecision => 'seat_request_decision',
+    NotificationType.general => 'general',
+  };
   static NotificationType fromValue(String? value) {
     return NotificationType.values.firstWhere(
-      (s) => s.name == value,
+      (s) => s.value == value || s.name == value,
       orElse: () => NotificationType.general,
     );
   }
@@ -136,18 +146,17 @@ enum VerificationOutcome {
 
 extension VerificationOutcomeX on VerificationOutcome {
   String get message => switch (this) {
-        VerificationOutcome.success => 'Ticket verified. Check-in recorded.',
-        VerificationOutcome.alreadyUsed =>
-          'This ticket has already been checked in.',
-        VerificationOutcome.invalid => 'This ticket could not be verified.',
-        VerificationOutcome.cancelledEvent =>
-          'This event has been cancelled. The ticket is no longer valid.',
-        VerificationOutcome.wrongEvent =>
-          'This ticket belongs to a different event.',
-        VerificationOutcome.notAssigned =>
-          'You are not assigned to this event.',
-        VerificationOutcome.offline =>
-          'No internet connection. The operation has not been completed.',
-        VerificationOutcome.unknown => 'Verification failed. Please retry.',
-      };
+    VerificationOutcome.success => 'Ticket verified. Check-in recorded.',
+    VerificationOutcome.alreadyUsed =>
+      'This ticket has already been checked in.',
+    VerificationOutcome.invalid => 'This ticket could not be verified.',
+    VerificationOutcome.cancelledEvent =>
+      'This event has been cancelled. The ticket is no longer valid.',
+    VerificationOutcome.wrongEvent =>
+      'This ticket belongs to a different event.',
+    VerificationOutcome.notAssigned => 'You are not assigned to this event.',
+    VerificationOutcome.offline =>
+      'No internet connection. The operation has not been completed.',
+    VerificationOutcome.unknown => 'Verification failed. Please retry.',
+  };
 }

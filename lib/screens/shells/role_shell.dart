@@ -6,7 +6,7 @@ import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
-import '../../widgets/common/custom_bottom_navigation_bar.dart';
+import '../../widgets/ep/ep_bottom_nav.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../attendee/home_screen.dart';
 import '../attendee/my_tickets_screen.dart';
@@ -15,134 +15,61 @@ import '../common/profile_screen.dart';
 import '../organizer/organizer_events_screen.dart';
 import '../volunteer/volunteer_events_screen.dart';
 
-/// Role-based shell. Each role gets its own tabs but ALL tabs use the
-/// single [CustomBottomNavigationBar] widget (Section 4).
+/// One four-tab dock for every role. The Home content adapts to the signed-in
+/// role; the dock's labels, icons, dimensions and animation do not change.
 class RoleShell extends ConsumerWidget {
   const RoleShell({super.key});
+
+  static const _items = <EPBottomNavItem>[
+    EPBottomNavItem(
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+      label: 'Home',
+    ),
+    EPBottomNavItem(
+      icon: Icons.confirmation_number_outlined,
+      selectedIcon: Icons.confirmation_number_rounded,
+      label: 'Tickets',
+    ),
+    EPBottomNavItem(
+      icon: Icons.notifications_none_rounded,
+      selectedIcon: Icons.notifications_rounded,
+      label: 'Notifications',
+    ),
+    EPBottomNavItem(
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+      label: 'Profile',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(authProvider).role ?? UserRole.attendee;
-    final index = ref.watch(bottomNavIndexProvider);
-
-    final (tabs, items) = switch (role) {
-      UserRole.attendee => (
-          <Widget>[
-            const HomeScreen(),
-            const MyTicketsScreen(),
-            const NotificationsScreen(),
-            const ProfileScreen(),
-          ],
-          <CustomBottomNavItem>[
-            const CustomBottomNavItem(
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home_rounded,
-              label: 'Home',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.confirmation_number_outlined,
-              selectedIcon: Icons.confirmation_number_rounded,
-              label: 'Tickets',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.notifications_outlined,
-              selectedIcon: Icons.notifications_rounded,
-              label: 'Alerts',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
-              label: 'Profile',
-            ),
-          ],
-        ),
-      UserRole.organizer => (
-          <Widget>[
-            const OrganizerEventsScreen(),
-            const NotificationsScreen(),
-            const ProfileScreen(),
-          ],
-          <CustomBottomNavItem>[
-            const CustomBottomNavItem(
-              icon: Icons.event_outlined,
-              selectedIcon: Icons.event_rounded,
-              label: 'My Events',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.notifications_outlined,
-              selectedIcon: Icons.notifications_rounded,
-              label: 'Alerts',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
-              label: 'Profile',
-            ),
-          ],
-        ),
-      UserRole.volunteer => (
-          <Widget>[
-            const VolunteerEventsScreen(),
-            const NotificationsScreen(),
-            const ProfileScreen(),
-          ],
-          <CustomBottomNavItem>[
-            const CustomBottomNavItem(
-              icon: Icons.assignment_outlined,
-              selectedIcon: Icons.assignment_rounded,
-              label: 'Assigned',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.notifications_outlined,
-              selectedIcon: Icons.notifications_rounded,
-              label: 'Alerts',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
-              label: 'Profile',
-            ),
-          ],
-        ),
-      UserRole.admin => (
-          <Widget>[
-            const AdminDashboardScreen(),
-            const NotificationsScreen(),
-            const ProfileScreen(),
-          ],
-          <CustomBottomNavItem>[
-            const CustomBottomNavItem(
-              icon: Icons.admin_panel_settings_outlined,
-              selectedIcon: Icons.admin_panel_settings_rounded,
-              label: 'Admin',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.notifications_outlined,
-              selectedIcon: Icons.notifications_rounded,
-              label: 'Alerts',
-            ),
-            const CustomBottomNavItem(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
-              label: 'Profile',
-            ),
-          ],
-        ),
+    final index = ref.watch(bottomNavIndexProvider).clamp(0, 3).toInt();
+    final Widget roleHome = switch (role) {
+      UserRole.attendee => const HomeScreen(),
+      UserRole.organizer => const OrganizerEventsScreen(),
+      UserRole.volunteer => const VolunteerEventsScreen(),
+      UserRole.admin => const AdminDashboardScreen(),
     };
-
-    final safeIndex = index >= tabs.length ? 0 : index;
+    final tabs = <Widget>[
+      roleHome,
+      const MyTicketsScreen(),
+      const NotificationsScreen(),
+      const ProfileScreen(),
+    ];
 
     return Scaffold(
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        child: KeyedSubtree(
-          key: ValueKey('$role-$safeIndex'),
-          child: tabs[safeIndex],
-        ),
+        duration: MediaQuery.of(context).disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        child: KeyedSubtree(key: ValueKey('$role-$index'), child: tabs[index]),
       ),
-      bottomNavigationBar: CustomBottomNavigationBar(
-        items: items,
-        currentIndex: safeIndex,
+      bottomNavigationBar: EPBottomNav(
+        items: _items,
+        currentIndex: index,
         onTap: (i) {
           ref.read(bottomNavIndexProvider.notifier).state = i;
           if (i == 0) {
@@ -153,11 +80,11 @@ class RoleShell extends ConsumerWidget {
           }
         },
       ),
-      floatingActionButton: (role == UserRole.organizer && safeIndex == 0)
+      floatingActionButton: role == UserRole.organizer && index == 0
           ? FloatingActionButton.extended(
               onPressed: () => context.push(AppRoutes.createEvent),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('New Event'),
+              label: const Text('New event'),
             )
           : null,
     );

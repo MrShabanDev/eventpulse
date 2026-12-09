@@ -18,58 +18,65 @@ Widget _host(Widget child) {
 void main() {
   testWidgets('AppButton renders label and handles tap', (tester) async {
     var tapped = false;
-    await tester.pumpWidget(_host(
-      AppButton(label: 'Save', onPressed: () => tapped = true),
-    ));
+    await tester.pumpWidget(
+      _host(AppButton(label: 'Save', onPressed: () => tapped = true)),
+    );
     expect(find.text('Save'), findsOneWidget);
     await tester.tap(find.text('Save'));
     expect(tapped, isTrue);
   });
 
-  testWidgets('AppButton shows loading state and disables tap',
-      (tester) async {
+  testWidgets('AppButton shows loading state and disables tap', (tester) async {
     var tapped = false;
-    await tester.pumpWidget(_host(
-      AppButton(
-        label: 'Save',
-        isLoading: true,
-        onPressed: () => tapped = true,
+    await tester.pumpWidget(
+      _host(
+        AppButton(
+          label: 'Save',
+          isLoading: true,
+          onPressed: () => tapped = true,
+        ),
       ),
-    ));
+    );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    await tester.tap(find.text('Save'));
+    expect(find.text('Save'), findsNothing);
+    await tester.tap(find.byType(AppButton));
     expect(tapped, isFalse);
   });
 
   testWidgets('EmptyState renders title and message', (tester) async {
-    await tester.pumpWidget(_host(
-      const EmptyState(title: 'Nothing here', message: 'Try again later'),
-    ));
+    await tester.pumpWidget(
+      _host(
+        const EmptyState(title: 'Nothing here', message: 'Try again later'),
+      ),
+    );
     expect(find.text('Nothing here'), findsOneWidget);
     expect(find.text('Try again later'), findsOneWidget);
   });
 
-  testWidgets('CustomBottomNavigationBar highlights the active tab',
-      (tester) async {
+  testWidgets('CustomBottomNavigationBar highlights the active tab', (
+    tester,
+  ) async {
     var selected = -1;
-    await tester.pumpWidget(_host(
-      CustomBottomNavigationBar(
-        currentIndex: 1,
-        onTap: (i) => selected = i,
-        items: const [
-          CustomBottomNavItem(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
-            label: 'Home',
-          ),
-          CustomBottomNavItem(
-            icon: Icons.person_outline,
-            selectedIcon: Icons.person_rounded,
-            label: 'Profile',
-          ),
-        ],
+    await tester.pumpWidget(
+      _host(
+        CustomBottomNavigationBar(
+          currentIndex: 1,
+          onTap: (i) => selected = i,
+          items: const [
+            CustomBottomNavItem(
+              icon: Icons.home_outlined,
+              selectedIcon: Icons.home_rounded,
+              label: 'Home',
+            ),
+            CustomBottomNavItem(
+              icon: Icons.person_outline,
+              selectedIcon: Icons.person_rounded,
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
-    ));
+    );
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
     await tester.tap(find.text('Home'));
@@ -92,9 +99,7 @@ void main() {
       registrationCount: 90,
       categoryName: 'Conference',
     );
-    await tester.pumpWidget(_host(
-      EventCard(event: event, onTap: () {}),
-    ));
+    await tester.pumpWidget(_host(EventCard(event: event, onTap: () {})));
     expect(find.text('Tech Conference'), findsOneWidget);
     expect(find.text('Conference'), findsOneWidget);
     expect(find.text('10 seats left'), findsOneWidget);
