@@ -53,7 +53,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _submitting = true);
-    final ok = await ref.read(authProvider.notifier).signUp(
+    final result = await ref.read(authProvider.notifier).signUp(
           email: _email.text.trim(),
           password: _password.text,
           fullName: _name.text.trim(),
@@ -71,9 +71,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
     if (!mounted) return;
     setState(() => _submitting = false);
-    if (ok) {
+    if (result == SignUpResult.signedIn) {
       context.showSuccess('Account created. Welcome to EventPulse!');
       context.go(AppRoutes.home);
+    } else if (result == SignUpResult.emailConfirmationRequired) {
+      context.showSuccess('Check your email to confirm your account, then sign in.');
+      context.go(AppRoutes.login);
     } else {
       context.showError(
         ref.read(authProvider).error ?? 'Registration failed.',

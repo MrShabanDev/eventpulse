@@ -7,8 +7,9 @@ import 'base_repository.dart';
 /// Authentication + profile operations (FR-ACC-01..09, IF-SW-01).
 class AuthRepository extends BaseRepository {
   /// Creates the auth user and the matching public profile row.
-  /// The profile insert is protected by RLS (users may insert their own).
-  Future<UserProfile> signUp({
+  /// A database trigger creates the profile even if confirmation is required.
+  /// Returns null when the user must confirm email before signing in.
+  Future<UserProfile?> signUp({
     required String email,
     required String password,
     required String fullName,
@@ -18,33 +19,27 @@ class AuthRepository extends BaseRepository {
     String? department,
     String? organizationName,
   }) async {
+    if (role != UserRole.attendee && role != UserRole.organizer) {
+      throw const AuthException('This account type cannot be self-registered.');
+    }
     final response = await client.auth.signUp(
       email: email,
       password: password,
       data: {
         'full_name': fullName,
+        'phone': phone,
         'role': role.value,
+        'university': university,
+        'department': department,
+        'organization_name': organizationName,
       },
     );
     final user = response.user;
     if (user == null) {
-      throw const AuthException(
-        'Account created. Please confirm your email, then sign in.',
-      );
+      throw const AuthException('Could not start registration. Please try again.');
     }
-
-    final profile = await client.from('profiles').insert({
-      'id': user.id,
-      'email': email,
-      'full_name': fullName,
-      'phone': phone,
-      'role': role.value,
-      'university': university,
-      'department': department,
-      'organization_name': organizationName,
-    }).select().single();
-
-    return UserProfile.fromJson(profile);
+    if (response.session == null) return null;
+    return fetchProfile(user.id);
   }
 
   Future<UserProfile> signIn({
@@ -67,7 +62,7 @@ class AuthRepository extends BaseRepository {
   }
 
   Future<void> sendPasswordReset(String email) async {
-    await client.auth.resetPasswordForEmail(email);
+    await client.auth.resetPasswordForEmail(email, redirectTo: 'eventpulse://auth/reset-password');
   }
 
   Future<UserProfile> fetchProfile(String userId) async {
@@ -102,16 +97,18 @@ class AuthRepository extends BaseRepository {
   /// sign-in is blocked; final data handling follows the retention
   /// policy (OD-09) enforced by an admin/Edge Function.
   Future<void> requestAccountDeletion(String userId) async {
-    await client.from('profiles').update({
-      'account_status': AccountStatus.deletionRequested.value,
-    }).eq('id', userId);
+    if (client.auth.currentUser?.id != userId) {
+      throw const AuthException('You can only request deletion of your own account.');
+    }
+    await client.rpc('request_account_deletion');
   }
 
   /// Admin: suspend / reactivate an account (FR-ACC-09, FR-ADM-03).
   Future<void> setAccountStatus(String userId, AccountStatus status) async {
-    await client.from('profiles').update({
-      'account_status': status.value,
-    }).eq('id', userId);
+    await client.rpc('set_account_status', params: {
+      'p_user_id': userId,
+      'p_status': status.value,
+    });
   }
 
   /// Admin: user search (FR-ADM-03).

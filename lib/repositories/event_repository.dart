@@ -67,7 +67,8 @@ class EventRepository extends BaseRepository {
   }
 
   Future<void> update(AppEvent event) async {
-    await client.from('events').update(event.toJson()).eq('id', event.id);
+    final changes = event.toJson()..remove('organizer_id')..remove('status');
+    await client.from('events').update(changes).eq('id', event.id).select('id').single();
   }
 
   /// Draft/Rejected → Pending Review (UC-01, UC-02).

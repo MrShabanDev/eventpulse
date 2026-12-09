@@ -76,23 +76,8 @@ class RegistrationRepository extends BaseRepository {
 
   /// Organizer attendee list for one of their events (FR-RPT-03).
   Future<List<Registration>> registrationsForEvent(String eventId) async {
-    final rows = await client
-        .from('registrations')
-        .select(
-          '*, events(title, event_date, poster_url), '
-          'profiles!registrations_attendee_id_fkey(full_name, email), '
-          'tickets(ticket_code)',
-        )
-        .eq('event_id', eventId)
-        .order('created_at', ascending: true)
-        .limit(500);
-    return rows.map(Registration.fromJson).toList();
+    final rows = await client.rpc('event_registration_list', params: {'p_event_id': eventId});
+    return (rows as List).map((row) => Registration.fromJson(Map<String, dynamic>.from(row as Map))).toList();
   }
 
-  Future<void> cancelRegistration(String registrationId) async {
-    await client
-        .from('registrations')
-        .update({'status': 'cancelled'})
-        .eq('id', registrationId);
-  }
 }

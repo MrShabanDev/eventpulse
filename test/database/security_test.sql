@@ -1,0 +1,135 @@
+-- Sequential behavior/security checks on an isolated PostgreSQL fixture.
+-- No claim is made that this replaces hosted Supabase or concurrency tests.
+\set ON_ERROR_STOP on
+insert into auth.users(id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000001','organizer@example.test','{"full_name":"Organizer","phone":"1","role":"organizer"}'),
+ ('00000000-0000-0000-0000-000000000002','attendee@example.test','{"full_name":"Attendee","phone":"2","role":"admin"}'),
+ ('00000000-0000-0000-0000-000000000003','volunteer@example.test','{"full_name":"Volunteer","phone":"3","role":"attendee"}'),
+ ('00000000-0000-0000-0000-000000000004','admin@example.test','{"full_name":"Admin","phone":"4"}'),
+ ('00000000-0000-0000-0000-000000000005','second@example.test','{"full_name":"Second","phone":"5"}');
+update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000004';
+do $$ begin
+  if (select role from public.profiles where id = '00000000-0000-0000-0000-000000000002') <> 'attendee' then
+    raise exception 'public signup created an elevated role';
+  end if;
+  if (select phone from public.profiles where id = '00000000-0000-0000-0000-000000000001') <> '1' then
+    raise exception 'signup metadata missing from profile';
+  end if;
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$ begin
+  begin
+    update public.profiles set role = 'admin' where id = auth.uid();
+    raise exception 'self-promotion succeeded';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.registrations(event_id, attendee_id) values ('10000000-0000-0000-0000-000000000001', auth.uid());
+    raise exception 'direct registration succeeded';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.set_account_status(auth.uid(), 'active');
+    raise exception 'non-admin changed account status';
+  exception when raise_exception then
+    if sqlerrm = 'non-admin changed account status' then raise; end if;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+insert into public.events(id, organizer_id, title, description, category_id, event_date, start_time, end_time, venue, capacity)
+values ('10000000-0000-0000-0000-000000000001', auth.uid(), 'Test Event', 'A sufficient description',
+  (select id from public.categories limit 1), current_date + 2, now() + interval '2 days', now() + interval '2 days 2 hours', 'A venue', 1);
+do $$ begin
+  begin
+    update public.events set status = 'approved' where id = '10000000-0000-0000-0000-000000000001';
+    raise exception 'organizer modified status directly';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.events set registration_count = 0 where id = '10000000-0000-0000-0000-000000000001';
+    raise exception 'organizer modified counter directly';
+  exception when insufficient_privilege then null; end;
+end $$;
+select public.submit_event_for_review('10000000-0000-0000-0000-000000000001');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+select public.approve_event('10000000-0000-0000-0000-000000000001');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.register_for_event('10000000-0000-0000-0000-000000000001');
+select public.register_for_event('10000000-0000-0000-0000-000000000001');
+do $$ begin
+  if (select registration_count from public.events where id = '10000000-0000-0000-0000-000000000001') <> 1 then
+    raise exception 'duplicate registration incremented count';
+  end if;
+  begin
+    insert into public.feedback(event_id, attendee_id, rating) values ('10000000-0000-0000-0000-000000000001', auth.uid(), 5);
+    raise exception 'pre-event feedback succeeded';
+  exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $$ begin
+  begin
+    perform public.register_for_event('10000000-0000-0000-0000-000000000001');
+    raise exception 'registration exceeded capacity';
+  exception when raise_exception then
+    if sqlerrm = 'registration exceeded capacity' then raise; end if;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+insert into public.volunteer_assignments(event_id, volunteer_id) values
+  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003');
+insert into public.seat_requests(id, event_id, organizer_id, quantity, reason) values
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', auth.uid(), 2, 'More seats are needed');
+do $$ begin
+  if (select count(*) from public.event_registration_list('10000000-0000-0000-0000-000000000001')) <> 1 then
+    raise exception 'organizer registration list is missing a confirmed attendee';
+  end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+select public.decide_seat_request('20000000-0000-0000-0000-000000000001',true);
+do $$ begin
+  begin
+    perform public.decide_seat_request('20000000-0000-0000-0000-000000000001',true);
+    raise exception 'seat request applied twice';
+  exception when raise_exception then
+    if sqlerrm = 'seat request applied twice' then raise; end if;
+  end;
+  if (select capacity from public.events where id = '10000000-0000-0000-0000-000000000001') <> 3 then
+    raise exception 'incorrect approved seat capacity';
+  end if;
+end $$;
+
+-- Use the real issued code through the postgres test owner; volunteers cannot
+-- rely on direct ticket reads in this fixture.
+reset role;
+create temporary table test_code as select ticket_code from public.tickets limit 1;
+grant select on test_code to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $$ declare outcome jsonb; begin
+  outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
+  if outcome->>'outcome' <> 'success' then raise exception 'assigned verification failed: %', outcome; end if;
+  outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
+  if outcome->>'outcome' <> 'alreadyUsed' then raise exception 'repeated scan accepted: %', outcome; end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $$ begin
+  if (select checked_in_count from public.events where id = '10000000-0000-0000-0000-000000000001') <> 1 then
+    raise exception 'incorrect check-in count';
+  end if;
+  if not (select (x.item->>'checked_in')::boolean from public.event_registration_list('10000000-0000-0000-0000-000000000001') as x(item) limit 1) then
+    raise exception 'organizer report does not reflect check-in';
+  end if;
+end $$;
+select public.cancel_event('10000000-0000-0000-0000-000000000001');
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub','',false);
+do $$ begin
+  begin
+    perform public.cancel_event('10000000-0000-0000-0000-000000000001');
+    raise exception 'anonymous cancellation succeeded';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select 'database fixture checks passed' as result;

@@ -5,6 +5,8 @@ import '../models/enums.dart';
 import '../models/user_profile.dart';
 import '../repositories/auth_repository.dart';
 
+enum SignUpResult { signedIn, emailConfirmationRequired, failed }
+
 /// Authentication state. The router watches this to guard routes.
 class AuthState {
   const AuthState({
@@ -44,6 +46,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true);
     try {
       final profile = await _repo.currentProfile();
+      if (profile != null && profile.status != AccountStatus.active) {
+        await _repo.signOut();
+        state = state.copyWith(clearProfile: true, isLoading: false);
+        return;
+      }
       state = state.copyWith(profile: profile, isLoading: false);
     } catch (_) {
       state = state.copyWith(isLoading: false);
@@ -54,11 +61,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final profile = await _repo.signIn(email: email, password: password);
-      if (profile.isSuspended) {
+      if (profile.status != AccountStatus.active) {
         await _repo.signOut();
         state = state.copyWith(
           isLoading: false,
-          error: 'This account is suspended. Contact support.',
+          error: 'This account is not active. Contact support.',
         );
         return false;
       }
@@ -70,7 +77,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> signUp({
+  Future<SignUpResult> signUp({
     required String email,
     required String password,
     required String fullName,
@@ -92,11 +99,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
         department: department,
         organizationName: organizationName,
       );
+      if (profile == null) {
+        state = state.copyWith(clearProfile: true, isLoading: false);
+        return SignUpResult.emailConfirmationRequired;
+      }
       state = state.copyWith(profile: profile, isLoading: false);
-      return true;
+      return SignUpResult.signedIn;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
-      return false;
+      return SignUpResult.failed;
     }
   }
 
