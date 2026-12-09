@@ -18,7 +18,8 @@ import '../../widgets/common/section_header.dart';
 /// Admin accounts are NEVER created here (FR-ACC-03) — they are seeded
 /// via SQL (see supabase/seed.sql).
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.initialRole = UserRole.attendee});
+  final UserRole initialRole;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -34,8 +35,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _university = TextEditingController();
   final _department = TextEditingController();
   final _organization = TextEditingController();
-  UserRole _role = UserRole.attendee;
+  late UserRole _role;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _role = widget.initialRole == UserRole.organizer ? UserRole.organizer : UserRole.attendee;
+  }
 
   @override
   void dispose() {

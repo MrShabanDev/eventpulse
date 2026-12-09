@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/config/app_config.dart';
+import '../core/services/onboarding_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_dimensions.dart';
 import '../core/theme/app_text_styles.dart';
@@ -32,7 +33,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     await ref.read(authProvider.notifier).restoreSession();
     if (!mounted) return;
     final authed = ref.read(authProvider).isAuthenticated;
-    context.go(authed ? AppRoutes.home : AppRoutes.login);
+    if (authed) {
+      context.go(AppRoutes.home);
+      return;
+    }
+    try {
+      final seen = await OnboardingService().hasSeenOnboarding();
+      if (mounted) context.go(seen ? AppRoutes.welcome : AppRoutes.onboarding);
+    } catch (_) {
+      // If local preferences are unavailable, let the user sign in normally.
+      if (mounted) context.go(AppRoutes.welcome);
+    }
   }
 
   @override

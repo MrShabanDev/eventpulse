@@ -20,6 +20,8 @@ import '../screens/attendee/report_event_screen.dart';
 import '../screens/attendee/ticket_detail_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/auth/onboarding_screen.dart';
+import '../screens/auth/welcome_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/auth/reset_password_screen.dart';
 import '../screens/common/account_deletion_screen.dart';
@@ -59,6 +61,8 @@ class AppRouter {
         final publicRoutes = {
           AppRoutes.splash,
           AppRoutes.setupRequired,
+          AppRoutes.onboarding,
+          AppRoutes.welcome,
           AppRoutes.login,
           AppRoutes.register,
           AppRoutes.forgotPassword,
@@ -75,7 +79,9 @@ class AppRouter {
         final isPublic = publicRoutes.contains(location);
 
         if (!authed && !isPublic) return AppRoutes.login;
-        if (authed && (location == AppRoutes.login ||
+        if (authed && (location == AppRoutes.onboarding ||
+            location == AppRoutes.welcome ||
+            location == AppRoutes.login ||
             location == AppRoutes.register ||
             location == AppRoutes.splash)) {
           return AppRoutes.home;
@@ -114,12 +120,23 @@ class AppRouter {
           builder: (context, state) => const SetupRequiredScreen(),
         ),
         GoRoute(
+          path: AppRoutes.onboarding,
+          builder: (context, state) => const OnboardingScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.welcome,
+          builder: (context, state) => const WelcomeScreen(),
+        ),
+        GoRoute(
           path: AppRoutes.login,
           builder: (context, state) => const LoginScreen(),
         ),
         GoRoute(
           path: AppRoutes.register,
-          builder: (context, state) => const RegisterScreen(),
+          builder: (context, state) => RegisterScreen(
+            initialRole: state.uri.queryParameters['role'] == 'organizer'
+                ? UserRole.organizer : UserRole.attendee,
+          ),
         ),
         GoRoute(
           path: AppRoutes.forgotPassword,
