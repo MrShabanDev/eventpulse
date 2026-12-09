@@ -128,26 +128,32 @@ Widget _sample(Widget screen, UserRole role) => ProviderScope(
 
 Future<void> _capture(WidgetTester tester, String name, Widget screen, UserRole role,
     {bool openNotifications = false}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(390, 844);
-  addTearDown(tester.view.resetDevicePixelRatio);
-  addTearDown(tester.view.resetPhysicalSize);
-  await tester.pumpWidget(_sample(screen, role));
-  await tester.pumpAndSettle();
-  if (openNotifications) {
-    await tester.tap(find.text('Notifications').last);
+  final originalShadows = debugDisableShadows;
+  debugDisableShadows = false;
+  try {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(_sample(screen, role));
     await tester.pumpAndSettle();
+    if (openNotifications) {
+      await tester.tap(find.text('Notifications').last);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_captureKey));
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 2);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final directory = Directory('build/design-captures');
+      await directory.create(recursive: true);
+      await File('${directory.path}/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
+  } finally {
+    debugDisableShadows = originalShadows;
   }
-  expect(tester.takeException(), isNull);
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_captureKey));
-  await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 2);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    final directory = Directory('build/design-captures');
-    await directory.create(recursive: true);
-    await File('${directory.path}/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
-    image.dispose();
-  });
 }
 
 void main() {
@@ -157,7 +163,6 @@ void main() {
     final icons = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await font.load();
     await icons.load();
-    debugDisableShadows = false;
   });
 
   testWidgets('batch 1: discover', (tester) =>

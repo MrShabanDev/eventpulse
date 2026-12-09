@@ -72,7 +72,7 @@ void main() {
     final repo = _Events();
     await tester.pumpWidget(_app(auth, repo, _event(EventStatus.approved)));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Cancel event'));
+    await tester.scrollUntilVisible(find.text('Cancel event'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel event'));
     await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
     final repo = _Events();
     await tester.pumpWidget(_app(_Auth(), repo, _event(EventStatus.approved)));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Cancel event'));
+    await tester.scrollUntilVisible(find.text('Cancel event'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel event'));
     await tester.pumpAndSettle();
