@@ -186,6 +186,6 @@ jobs:
           blob = Path('/tmp/eventpulse-android.tar.gz').read_bytes()
           encoded = base64.b64encode(blob).decode()
           print('::notice title=platform-sha256::' + hashlib.sha256(blob).hexdigest())
-          for index, start in enumerate(range(0, len(encoded), 50000)):
-              print(f'::notice title=platform-part-{index:03d}::' + encoded[start:start+50000])
+          for index, start in enumerate(range(0, len(encoded), 4000)):
+              print(f'::notice title=platform-part-{index:03d}::' + encoded[start:start+4000])
           PY
