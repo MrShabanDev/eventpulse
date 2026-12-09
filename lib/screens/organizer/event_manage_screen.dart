@@ -134,9 +134,26 @@ class EventManageScreen extends ConsumerWidget {
                 label: 'Share event link',
                 enabled: event.isApproved,
                 hint: 'Only approved events can be shared.',
-                onTap: () {
-                  final link = AppConfig.eventLink(event.id);
-                  ShareService().shareEventLink(event, link);
+                onTap: () async {
+                  try {
+                    await ShareService().shareEventLink(event, AppConfig.eventLink(event.id));
+                  } catch (e) {
+                    if (context.mounted) context.showError(ErrorMessages.friendly(e));
+                  }
+                },
+              ),
+              _action(
+                context,
+                icon: Icons.image_outlined,
+                label: 'Share poster',
+                enabled: event.isApproved && event.posterUrl != null,
+                hint: 'An approved event with an uploaded poster is required.',
+                onTap: () async {
+                  try {
+                    await ShareService().sharePoster(event);
+                  } catch (e) {
+                    if (context.mounted) context.showError(ErrorMessages.friendly(e));
+                  }
                 },
               ),
               _action(

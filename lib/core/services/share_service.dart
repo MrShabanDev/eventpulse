@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:share_plus/share_plus.dart';
 
 import '../../models/app_event.dart';
 import '../utils/formatters.dart';
+import 'poster_service.dart';
 
 /// Poster + link sharing (FR-SHR-01/02).
 class ShareService {
@@ -13,6 +16,19 @@ class ShareService {
       link == null ? details : '$details\n$link',
       subject: event.title,
     );
+  }
+
+  /// Downloads an approved event's private poster, then opens the native share sheet.
+  Future<void> sharePoster(AppEvent event) async {
+    if (!event.isApproved) throw StateError('Only approved event posters can be shared.');
+    final path = PosterService.objectPath(event.posterUrl);
+    if (path == null) throw StateError('This event has no downloadable poster.');
+    final data = await PosterService().download(path);
+    final extension = path.split('.').last.toLowerCase();
+    final mime = extension == 'png' ? 'image/png' : extension == 'webp' ? 'image/webp' : 'image/jpeg';
+    await Share.shareXFiles([
+      XFile.fromData(Uint8List.fromList(data), mimeType: mime, name: 'event-poster.$extension'),
+    ], text: event.title, subject: event.title);
   }
 
   /// Shares a downloaded poster image file.

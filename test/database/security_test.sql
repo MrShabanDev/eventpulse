@@ -50,10 +50,24 @@ do $$ begin
     raise exception 'organizer modified counter directly';
   exception when insufficient_privilege then null; end;
 end $$;
+-- Draft posters must be owner-only even when the object name is known.
+insert into storage.objects(bucket_id, name) values ('posters', '10000000-0000-0000-0000-000000000001/poster.jpg');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$ begin
+  if (select count(*) from storage.objects where bucket_id = 'posters') <> 0 then raise exception 'draft poster leaked'; end if;
+  begin
+    insert into storage.objects(bucket_id, name) values ('posters', '10000000-0000-0000-0000-000000000001/other.jpg');
+    raise exception 'non-owner uploaded poster';
+  exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select public.submit_event_for_review('10000000-0000-0000-0000-000000000001');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 select public.approve_event('10000000-0000-0000-0000-000000000001');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$ begin
+  if (select count(*) from storage.objects where bucket_id = 'posters') <> 1 then raise exception 'approved poster not visible'; end if;
+end $$;
 select public.register_for_event('10000000-0000-0000-0000-000000000001');
 select public.register_for_event('10000000-0000-0000-0000-000000000001');
 do $$ begin
@@ -76,6 +90,11 @@ do $$ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $$ begin
+  if (select count(*) from public.lookup_volunteer('10000000-0000-0000-0000-000000000001', 'volunteer@example.test')) <> 1 then
+    raise exception 'authorized volunteer lookup failed';
+  end if;
+end $$;
 insert into public.volunteer_assignments(event_id, volunteer_id) values
   ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003');
 insert into public.seat_requests(id, event_id, organizer_id, quantity, reason) values
@@ -106,6 +125,9 @@ create temporary table test_code as select ticket_code from public.tickets limit
 grant select on test_code to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $$ begin
+  if (select count(*) from public.tickets) <> 0 then raise exception 'volunteer can enumerate ticket codes'; end if;
+end $$;
 do $$ declare outcome jsonb; begin
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
   if outcome->>'outcome' <> 'success' then raise exception 'assigned verification failed: %', outcome; end if;
@@ -121,6 +143,22 @@ do $$ begin
     raise exception 'organizer report does not reflect check-in';
   end if;
 end $$;
+-- A suspended account's previously issued JWT cannot read protected events.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+select public.set_account_status('00000000-0000-0000-0000-000000000002','suspended');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$ begin
+  if (select count(*) from public.events) <> 0 then raise exception 'suspended user can read events'; end if;
+  begin
+    perform public.register_for_event('10000000-0000-0000-0000-000000000001');
+    raise exception 'suspended registration succeeded';
+  exception when raise_exception then
+    if sqlerrm = 'suspended registration succeeded' then raise; end if;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+select public.set_account_status('00000000-0000-0000-0000-000000000002','active');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select public.cancel_event('10000000-0000-0000-0000-000000000001');
 reset role;
 set role anon;
@@ -132,4 +170,7 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+do $$ begin
+  if (select public from storage.buckets where id = 'posters') then raise exception 'poster bucket is public'; end if;
+end $$;
 select 'database fixture checks passed' as result;

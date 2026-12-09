@@ -18,6 +18,10 @@ void main() {
       expect(profile.role, UserRole.organizer);
       expect(profile.isOrganizer, isTrue);
       expect(profile.initials, 'TU');
+      expect(profile.pushEnabled, isTrue);
+      expect(profile.emailEnabled, isTrue);
+      expect(profile.copyWith(pushEnabled: false).pushEnabled, isFalse);
+      expect(profile.toUpdateJson().containsKey('fcm_token'), isFalse);
     });
 
     test('defaults unknown role to attendee', () {

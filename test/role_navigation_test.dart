@@ -8,6 +8,7 @@ import 'package:eventpulse/models/volunteer_assignment.dart';
 import 'package:eventpulse/providers/auth_provider.dart';
 import 'package:eventpulse/providers/data_providers.dart';
 import 'package:eventpulse/repositories/auth_repository.dart';
+import 'package:eventpulse/routing/app_routes.dart';
 import 'package:eventpulse/screens/shells/role_shell.dart';
 import 'package:eventpulse/widgets/ep/ep_bottom_nav.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,7 @@ class _TestAuth extends AuthNotifier {
 void main() {
   testWidgets('organizer dashboard and event assignments remain reachable from the same dock', (tester) async {
     const user = UserProfile(id: 'o', email: 'organizer@example.test', fullName: 'Organizer', phone: '123', role: UserRole.organizer, status: AccountStatus.active);
-    final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => const RoleShell())]);
+    final router = GoRouter(initialLocation: AppRoutes.home, routes: [GoRoute(path: AppRoutes.home, builder: (_, __) => const RoleShell())]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
       overrides: [

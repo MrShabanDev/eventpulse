@@ -89,9 +89,7 @@ class EventRepository extends BaseRepository {
     await client.rpc('cancel_event', params: {'p_event_id': eventId});
   }
 
-  /// Uploads a poster to Supabase Storage and returns its public URL.
-  /// Unapproved-event posters are served via signed URLs in production
-  /// (NFR-PRV-03) — see README storage policy.
+  /// Uploads to the private bucket and stores a bucket-relative object path.
   Future<String> uploadPoster({
     required String eventId,
     required Uint8List bytes,
@@ -106,7 +104,7 @@ class EventRepository extends BaseRepository {
           bytes,
           fileOptions: FileOptions(contentType: contentType, upsert: true),
         );
-    return client.storage.from(AppConfig.posterBucket).getPublicUrl(path);
+    return path;
   }
 
   /// Admin review queue (FR-ADM-02).

@@ -1100,9 +1100,19 @@ begin
 end;
 $$;
 
+-- Private poster bucket: only callers who can see the event may sign or
+-- download its object. Migrate legacy public URLs to bucket-relative paths.
+update storage.buckets set public = false, file_size_limit = 5242880,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp'] where id = 'posters';
+update public.events set poster_url = substring(poster_url from '/storage/v1/object/public/posters/(.*)$')
+  where poster_url like '%/storage/v1/object/public/posters/%';
+drop policy if exists posters_select on storage.objects;
+create policy posters_select on storage.objects for select to public using (
+  bucket_id = 'posters' and exists (
+    select 1 from public.events e where e.id::text = (storage.foldername(name))[1]
+  )
+);
 -- Poster mutations are scoped to the owning organizer's editable event.
--- Note: the original public bucket still needs a separate private-storage
--- migration before production; see README and the implementation report.
 drop policy if exists posters_insert on storage.objects;
 drop policy if exists posters_update on storage.objects;
 create policy posters_insert on storage.objects for insert to authenticated with check (
