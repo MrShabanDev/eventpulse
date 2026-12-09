@@ -195,3 +195,60 @@ jobs:
           PYLOG
           fi
           exit "$status"
+
+  visual-samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Render offline visual samples
+        shell: bash
+        run: |
+          set +e
+          flutter test --no-pub --reporter expanded tool/visual_capture_test.dart 2>&1 | tee /tmp/visual-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PYLOG'
+          from pathlib import Path
+          import re
+          text = Path('/tmp/visual-test.log').read_text(errors='replace')
+          matches = list(re.finditer(r'EXCEPTION CAUGHT|Expected:|\[E\]', text))
+          for match in matches[:8]:
+              excerpt = text[max(0, match.start()-250):match.start()+2200]
+              print('::error::' + excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          PYLOG
+          fi
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: offline-visual-samples
+          path: build/design-captures/*.png
+          if-no-files-found: error
+          retention-days: 14
+      # Temporary transport for reviewing synthetic thumbnails in this sandbox.
+      - name: Prepare thumbnail transport
+        run: |
+          python3 -m pip install --user Pillow==11.3.0
+          python3 tool/export_visual_notices.py prepare
+      - name: Export thumbnail chunks 00-09
+        run: python3 tool/export_visual_notices.py emit 0 10
+      - name: Export thumbnail chunks 10-19
+        run: python3 tool/export_visual_notices.py emit 10 20
+      - name: Export thumbnail chunks 20-29
+        run: python3 tool/export_visual_notices.py emit 20 30
+      - name: Export thumbnail chunks 30-39
+        run: python3 tool/export_visual_notices.py emit 30 40
+      - name: Export thumbnail chunks 40-49
+        run: python3 tool/export_visual_notices.py emit 40 50
+      - name: Export thumbnail chunks 50-59
+        run: python3 tool/export_visual_notices.py emit 50 60
+      - name: Export thumbnail chunks 60-69
+        run: python3 tool/export_visual_notices.py emit 60 70
+      - name: Export thumbnail chunks 70-79
+        run: python3 tool/export_visual_notices.py emit 70 80

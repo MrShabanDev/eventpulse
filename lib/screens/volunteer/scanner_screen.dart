@@ -98,7 +98,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     _cameraOperations = _cameraOperations.then((_) async {
       if (_disposed) return;
       try {
-        await _barcodes.cancel();
+        // Cancellation prevents any further callbacks immediately; its future
+        // is cleanup-only for the controller's broadcast stream.
+        unawaited(_barcodes.cancel());
         await _controller.dispose();
         if (_disposed || !mounted) return;
         _controller = _newController();
