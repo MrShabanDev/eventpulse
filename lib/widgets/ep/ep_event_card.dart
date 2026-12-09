@@ -7,6 +7,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/app_event.dart';
+import '../../models/enums.dart';
 import 'ep_card.dart';
 import 'ep_chip.dart';
 
@@ -51,6 +52,10 @@ class EPEventCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (event.status == EventStatus.rejected && event.rejectionReason != null) ...[
+                  const SizedBox(height: 4),
+                  Text(event.rejectionReason!, style: AppTextStyles.caption),
+                ],
               ],
             ),
           ),

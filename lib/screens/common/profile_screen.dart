@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
@@ -72,6 +73,26 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
               const VSpace(AppDimensions.xxl),
+              if (user != null && user.role != UserRole.attendee)
+                _menuItem(
+                  context,
+                  icon: switch (user.role) {
+                    UserRole.organizer => Icons.event_outlined,
+                    UserRole.volunteer => Icons.qr_code_scanner_rounded,
+                    UserRole.admin => Icons.admin_panel_settings_outlined,
+                    UserRole.attendee => Icons.home_outlined,
+                  },
+                  label: switch (user.role) {
+                    UserRole.organizer => 'My events',
+                    UserRole.volunteer => 'Assigned events',
+                    UserRole.admin => 'Admin dashboard',
+                    UserRole.attendee => 'Home',
+                  },
+                  onTap: () {
+                    ref.read(bottomNavIndexProvider.notifier).state = -1;
+                    context.go(AppRoutes.home);
+                  },
+                ),
               _menuItem(
                 context,
                 icon: Icons.edit_rounded,
@@ -110,7 +131,7 @@ class ProfileScreen extends ConsumerWidget {
                   );
                   if (!confirmed) return;
                   await ref.read(authProvider.notifier).signOut();
-                  ref.read(bottomNavIndexProvider.notifier).state = 0;
+                  ref.read(bottomNavIndexProvider.notifier).state = -1;
                   if (context.mounted) context.go(AppRoutes.login);
                 },
               ),

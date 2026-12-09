@@ -1,4 +1,5 @@
 import '../models/app_notification.dart';
+import '../models/enums.dart';
 import 'base_repository.dart';
 
 /// In-app notifications (FR-NTF-07). Push delivery itself is FCM;

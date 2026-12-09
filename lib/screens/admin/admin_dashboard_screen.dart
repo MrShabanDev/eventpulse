@@ -3,144 +3,112 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
-import '../../widgets/common/app_card.dart';
-import '../../widgets/common/app_scaffold.dart';
-import '../../widgets/common/section_header.dart';
+import '../../widgets/ep/ep.dart';
 
-/// Protected admin hub (FR-ADM-01).
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pendingReview = ref.watch(pendingReviewProvider);
-    final seatRequests = ref.watch(pendingSeatRequestsProvider);
+    final pending = ref.watch(pendingReviewProvider);
+    final seats = ref.watch(pendingSeatRequestsProvider);
     final reports = ref.watch(openReportsProvider);
 
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(pendingReviewProvider);
-          ref.invalidate(pendingSeatRequestsProvider);
-          ref.invalidate(openReportsProvider);
-        },
-        child: CustomScrollView(
-          slivers: [
-            const SliverToBoxAdapter(
-              child: GradientHeader(
-                greeting: 'Platform control',
-                subtitle: 'Admin Dashboard',
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.all(AppDimensions.lg),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  _tile(
-                    context,
-                    icon: Icons.rate_review_rounded,
-                    title: 'Event review queue',
-                    subtitle: pendingReview.maybeWhen(
-                      data: (list) => '${list.length} awaiting decision',
-                      orElse: () => 'Events awaiting approval',
-                    ),
-                    route: AppRoutes.eventReview,
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.people_rounded,
-                    title: 'Users',
-                    subtitle: 'Search and manage accounts',
-                    route: AppRoutes.adminUsers,
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.category_rounded,
-                    title: 'Categories',
-                    subtitle: 'Create, rename, activate/deactivate',
-                    route: AppRoutes.adminCategories,
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.event_seat_rounded,
-                    title: 'Additional-seat requests',
-                    subtitle: seatRequests.maybeWhen(
-                      data: (list) => '${list.length} pending',
-                      orElse: () => 'Approve or reject seat requests',
-                    ),
-                    route: AppRoutes.adminSeatRequests,
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.flag_rounded,
-                    title: 'Reported events',
-                    subtitle: reports.maybeWhen(
-                      data: (list) => '${list.length} open reports',
-                      orElse: () => 'Review user reports',
-                    ),
-                    route: AppRoutes.adminReports,
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.settings_rounded,
-                    title: 'Platform settings',
-                    subtitle: 'Approved configurable settings',
-                    route: AppRoutes.adminSettings,
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.history_rounded,
-                    title: 'Audit log',
-                    subtitle: 'Administrative activity records',
-                    route: AppRoutes.auditLog,
-                  ),
-                ]),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    void refresh() {
+      ref.invalidate(pendingReviewProvider);
+      ref.invalidate(pendingSeatRequestsProvider);
+      ref.invalidate(openReportsProvider);
+    }
 
-  Widget _tile(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String route,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.md),
-      child: AppCard(
-        onTap: () => context.push(route),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.primarySoft,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              ),
-              child: Icon(icon, color: AppColors.primary),
-            ),
-            const HSpace(AppDimensions.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: RefreshIndicator(
+              onRefresh: () async {
+                refresh();
+                try {
+                  await Future.wait([
+                    ref.read(pendingReviewProvider.future),
+                    ref.read(pendingSeatRequestsProvider.future),
+                    ref.read(openReportsProvider.future),
+                  ]);
+                } catch (_) {
+                  // Individual indicators below keep failures visible.
+                }
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
-                  Text(title, style: AppTextStyles.title),
-                  Text(subtitle, style: AppTextStyles.bodySmall),
+                  EPHeader(title: 'Admin', subtitle: 'Platform overview', trailing: EPPill.approved('Admin')),
+                  const SizedBox(height: 16),
+                  LayoutBuilder(builder: (context, constraints) {
+                    final width = (constraints.maxWidth - 16) / 3;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        SizedBox(
+                          width: width,
+                          child: EPMetricTile(
+                            value: pending.valueOrNull?.length.toString() ?? '—',
+                            label: 'Pending events',
+                            onTap: () => context.push(AppRoutes.eventReview),
+                          ),
+                        ),
+                        SizedBox(
+                          width: width,
+                          child: EPMetricTile(
+                            value: seats.valueOrNull?.length.toString() ?? '—',
+                            label: 'Seat requests',
+                            onTap: () => context.push(AppRoutes.adminSeatRequests),
+                          ),
+                        ),
+                        SizedBox(
+                          width: width,
+                          child: EPMetricTile(
+                            value: reports.valueOrNull?.length.toString() ?? '—',
+                            label: 'Reports',
+                            onTap: () => context.push(AppRoutes.adminReports),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                  if (pending.hasError || seats.hasError || reports.hasError)
+                    TextButton.icon(
+                      onPressed: refresh,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Some counts could not be loaded. Try again.'),
+                    ),
+                  const SizedBox(height: 24),
+                  Text('NEEDS ATTENTION', style: AppTextStyles.label.copyWith(letterSpacing: 1.2, color: AppColors.deepTeal)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.event_note_outlined, title: 'Review queue', subtitle: 'Events waiting for a decision', onTap: () => context.push(AppRoutes.eventReview)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.people_outline_rounded, title: 'Seat requests', subtitle: 'Additional seats to approve', onTap: () => context.push(AppRoutes.adminSeatRequests)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.flag_outlined, title: 'Reported events', subtitle: 'Reports to review', onTap: () => context.push(AppRoutes.adminReports)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.tune_rounded, title: 'Categories', subtitle: 'Active categories for attendees', onTap: () => context.push(AppRoutes.adminCategories)),
+                  const SizedBox(height: 24),
+                  Text('PLATFORM TOOLS', style: AppTextStyles.label.copyWith(letterSpacing: 1.2, color: AppColors.deepTeal)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.people_outline_rounded, title: 'Users', subtitle: 'Search and manage accounts', onTap: () => context.push(AppRoutes.adminUsers)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.settings_outlined, title: 'Platform settings', subtitle: 'Approved configurable settings', onTap: () => context.push(AppRoutes.adminSettings)),
+                  const SizedBox(height: 10),
+                  EPListTile(icon: Icons.history_rounded, title: 'Audit log', subtitle: 'Administrative activity records', onTap: () => context.push(AppRoutes.auditLog)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded),
-          ],
+          ),
         ),
       ),
     );

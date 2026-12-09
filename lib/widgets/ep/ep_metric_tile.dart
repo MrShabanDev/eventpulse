@@ -11,14 +11,14 @@ class EPMetricTile extends StatelessWidget {
     super.key,
     required this.value,
     required this.label,
-    required this.icon,
+    this.icon,
     this.dark = false,
     this.onTap,
   });
 
   final String value;
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final bool dark;
   final VoidCallback? onTap;
 
@@ -45,8 +45,10 @@ class EPMetricTile extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        Icon(icon, color: dark ? AppColors.mint : AppColors.teal),
+        if (icon != null) ...[
+          const SizedBox(width: 8),
+          Icon(icon, color: dark ? AppColors.mint : AppColors.teal),
+        ],
       ],
     );
     if (dark) {

@@ -222,8 +222,9 @@ class EPLoadingState extends StatelessWidget {
 /// Full-screen spinner with message.
 class EPSpinner extends StatelessWidget {
   final String? message;
+  final bool onDark;
 
-  const EPSpinner({super.key, this.message});
+  const EPSpinner({super.key, this.message, this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
@@ -231,17 +232,17 @@ class EPSpinner extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(
+          SizedBox(
             width: 40,
             height: 40,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: AppColors.teal,
+              color: onDark ? AppColors.mint : AppColors.teal,
             ),
           ),
           if (message != null) ...[
             const SizedBox(height: AppDimensions.md),
-            Text(message!, style: AppTextStyles.caption),
+            Text(message!, style: AppTextStyles.caption.copyWith(color: onDark ? AppColors.white : AppColors.textSecondary)),
           ],
         ],
       ),
