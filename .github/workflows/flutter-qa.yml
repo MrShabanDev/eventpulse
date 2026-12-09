@@ -179,13 +179,42 @@ jobs:
         run: |
           set -euo pipefail
           flutter create --no-pub --platforms=android --org com.eventpulse --project-name app /tmp/eventpulse-template
-          tar -C /tmp/eventpulse-template -czf /tmp/eventpulse-android.tar.gz android
+          tar -C /tmp/eventpulse-template --exclude='*.png' --exclude='local.properties' -czf /tmp/eventpulse-android.tar.gz android
           python3 - <<'PY'
           import base64, hashlib
           from pathlib import Path
           blob = Path('/tmp/eventpulse-android.tar.gz').read_bytes()
-          encoded = base64.b64encode(blob).decode()
+          Path('/tmp/eventpulse-android.b64').write_text(base64.b64encode(blob).decode())
           print('::notice title=platform-sha256::' + hashlib.sha256(blob).hexdigest())
-          for index, start in enumerate(range(0, len(encoded), 4000)):
-              print(f'::notice title=platform-part-{index:03d}::' + encoded[start:start+4000])
+          print('::notice title=platform-length::' + str(len(blob)))
+          PY
+      - name: Export Android template chunks 0 to 8
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          data = Path('/tmp/eventpulse-android.b64').read_text()
+          for i in range(0, 9):
+              part = data[i*4000:(i+1)*4000]
+              if part: print(f'::notice title=platform-part-{i:03d}::' + part)
+          PY
+      - name: Export Android template chunks 9 to 17
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          data = Path('/tmp/eventpulse-android.b64').read_text()
+          for i in range(9, 18):
+              part = data[i*4000:(i+1)*4000]
+              if part: print(f'::notice title=platform-part-{i:03d}::' + part)
+          PY
+      - name: Export Android template chunks 18 to 26
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          data = Path('/tmp/eventpulse-android.b64').read_text()
+          for i in range(18, 27):
+              part = data[i*4000:(i+1)*4000]
+              if part: print(f'::notice title=platform-part-{i:03d}::' + part)
           PY

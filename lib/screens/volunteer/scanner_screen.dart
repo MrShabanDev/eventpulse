@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -13,6 +12,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/extensions.dart';
 import '../../models/enums.dart';
 import '../../providers/data_providers.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/ep/ep.dart';
 
 /// Camera preview and online verification. A result must be dismissed before
@@ -49,8 +49,22 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     await _verify(code);
   }
 
+  bool _isCurrentSession(String userId) {
+    if (!mounted) return false;
+    if (ref.read(currentUserProvider)?.id == userId) return true;
+    setState(() {
+      _processing = false;
+      _lastCode = null;
+    });
+    return false;
+  }
+
   Future<void> _verify(String code) async {
     if (_processing) return;
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId == null) return;
+    final connectivity = ref.read(connectivityServiceProvider);
+    final repository = ref.read(ticketRepositoryProvider);
     setState(() {
       _processing = true;
       _lastCode = code;
@@ -60,16 +74,18 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     } catch (_) {
       // Verification is still safe: _processing blocks all other detections.
     }
+    if (!_isCurrentSession(userId)) return;
     VerificationOutcome outcome;
     try {
-      final online = await ConnectivityService(Connectivity()).isOnline;
+      final online = await connectivity.isOnline;
+      if (!_isCurrentSession(userId)) return;
       outcome = online
-          ? await ref.read(ticketRepositoryProvider).verifyTicket(ticketCode: code, eventId: widget.eventId)
+          ? await repository.verifyTicket(ticketCode: code, eventId: widget.eventId)
           : VerificationOutcome.offline;
     } catch (_) {
       outcome = VerificationOutcome.unknown;
     }
-    if (!mounted) return;
+    if (!_isCurrentSession(userId)) return;
     setState(() {
       _lastOutcome = outcome;
       _processing = false;
