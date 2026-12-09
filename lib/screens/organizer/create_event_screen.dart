@@ -24,6 +24,7 @@ import '../../widgets/common/app_text_field.dart';
 import '../../widgets/common/error_state.dart';
 import '../../widgets/common/loading_state.dart';
 import '../../widgets/common/section_header.dart';
+import '../../widgets/ep/ep_header.dart';
 
 /// Create / edit event (FR-EVT-01..06). The three form steps share one draft
 /// ID so retrying a partially completed save does not create another event.
@@ -293,17 +294,27 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     final existingPoster = _loadedEvent?.posterUrl != null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit event' : 'Create event')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppDimensions.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Step ${_step + 1} of 3 · $stepTitle', style: AppTextStyles.label),
-                const VSpace(AppDimensions.sm),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.lg),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 2 * AppDimensions.lg).clamp(0.0, double.infinity).toDouble(),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                EPHeader(
+                  title: isEdit ? 'Edit event' : 'Create event',
+                  subtitle: 'Step ${_step + 1} of 3 · $stepTitle',
+                  onBack: () => context.pop(),
+                ),
+                const VSpace(AppDimensions.lg),
                 Semantics(
                   label: 'Step ${_step + 1} of 3, $stepTitle',
                   child: Row(children: List.generate(3, (index) => Expanded(
@@ -433,6 +444,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                     ),
                   ),
                 ),
+                const Spacer(),
                 const VSpace(AppDimensions.xl),
                 if (_step < 2)
                   AppButton(label: 'Next', icon: Icons.arrow_forward_rounded, onPressed: _submitting ? null : _next)
@@ -464,7 +476,11 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                   style: AppTextStyles.caption,
                   textAlign: TextAlign.center,
                 ),
-              ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

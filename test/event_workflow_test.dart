@@ -133,6 +133,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('event form starts at the top and remains scrollable with large text', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [categoriesProvider.overrideWith((ref) async => [const Category(id: 'category', name: 'Workshop')])],
+      child: MaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: const CreateEventScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Create event')).dy, lessThan(90));
+    await tester.scrollUntilVisible(find.text('Next'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Title is required.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('event creation steps retain fields when navigating back', (tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [categoriesProvider.overrideWith((ref) async => [const Category(id: 'category', name: 'Workshop')])],

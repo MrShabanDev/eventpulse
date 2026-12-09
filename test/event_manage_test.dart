@@ -75,7 +75,9 @@ void main() {
     await tester.scrollUntilVisible(find.text('Cancel event'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel event'));
-    await tester.pumpAndSettle();
+    // The underlying button remains busy while the confirmation is open.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Cancel this event?'), findsOneWidget);
     auth.updateLocalProfile(_other);
     await tester.pump();
@@ -93,7 +95,9 @@ void main() {
     await tester.scrollUntilVisible(find.text('Cancel event'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel event'));
-    await tester.pumpAndSettle();
+    // The underlying button remains busy while the confirmation is open.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     final confirm = find.descendant(of: find.byType(AlertDialog), matching: find.text('Cancel event'));
     await tester.tap(confirm);
     await tester.pump();
