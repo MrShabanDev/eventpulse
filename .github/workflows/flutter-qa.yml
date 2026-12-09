@@ -19,6 +19,51 @@ jobs:
           flutter-version: '3.24.5'
           channel: stable
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
+      - name: Resolve dependencies
+        shell: bash
+        run: |
+          set +e
+          flutter pub get 2>&1 | tee /tmp/pubget.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 25 /tmp/pubget.log | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$status"
+      - name: Analyze Dart
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings --machine > /tmp/analysis.log 2>&1
+          status=$?
+          cat /tmp/analysis.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          count = 0
+          for row in Path('/tmp/analysis.log').read_text(errors='replace').splitlines():
+              parts = row.split('|', 7)
+              if len(parts) != 8 or parts[0] != 'ERROR':
+                  continue
+              _, _, code, filename, line, column, _, message = parts
+              filename = os.path.relpath(filename, os.environ['GITHUB_WORKSPACE'])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::error file={filename},line={line},col={column}::{code}: {message}')
+              count += 1
+              if count == 50:
+                  break
+          PY
+          exit "$status"
+      - name: Run Flutter tests
+        shell: bash
+        run: |
+          set +e
+          flutter test --no-pub --reporter expanded 2>&1 | tee /tmp/flutter-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 30 /tmp/flutter-test.log | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$status"

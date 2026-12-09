@@ -1,18 +1,18 @@
-import 'package:add_to_calendar/add_to_calendar.dart';
+import 'package:add_2_calendar/add_2_calendar.dart';
 
 import '../../models/app_event.dart';
 
-/// Add-to-device-calendar (FR-SHR-04, IF-SW-07).
+/// Opens the device's calendar confirmation UI with the actual event details.
 class CalendarService {
-  Future<bool> addEvent(AppEvent event) async {
-    final addEvent = AddEvent(
-      title: event.title,
-      description: event.description,
-      location: event.venue,
-      startDate: event.startTime,
-      endDate: event.endTime,
+  Future<bool> addEvent(AppEvent event) {
+    return Add2Calendar.addEvent2Cal(
+      Event(
+        title: event.title,
+        description: event.description,
+        location: event.venue,
+        startDate: event.startTime,
+        endDate: event.endTime,
+      ),
     );
-    final result = await AddEventToCalendar.showAddEventToCalendar(addEvent);
-    return result.isSuccess;
   }
 }
