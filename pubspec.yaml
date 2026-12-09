@@ -22,6 +22,9 @@ dependencies:
 
   # Backend — Supabase (Auth, PostgreSQL, Storage, Edge Functions, Realtime)
   supabase_flutter: ^2.8.0
+  # app_links 6.4.1 expects a Flutter Gradle extension unavailable to plugin
+  # projects in Flutter 3.24.5; Supabase supports this earlier compatible version.
+  app_links: 6.3.3
 
   # Push notifications
   firebase_core: ^3.6.0
