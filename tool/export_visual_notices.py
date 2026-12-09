@@ -18,8 +18,8 @@ CHUNK_SIZE = 3000
 
 def prepare():
     images = sorted(ROOT.glob('*.png'))
-    if len(images) != 8:
-        raise SystemExit(f'expected 8 captures, found {len(images)}')
+    if len(images) != 9:
+        raise SystemExit(f'expected 9 captures, found {len(images)}')
     with zipfile.ZipFile(PACKAGE, 'w', compression=zipfile.ZIP_STORED) as archive:
         for path in images:
             with Image.open(path) as source:

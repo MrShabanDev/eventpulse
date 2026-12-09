@@ -30,6 +30,21 @@ class ReportRepository extends BaseRepository {
     return rows.map(EventReport.fromJson).toList();
   }
 
+  /// Recent closed reports for the administrator's review history. Results are
+  /// bounded; pagination is still required for large installations.
+  Future<List<EventReport>> listClosed() async {
+    final rows = await client
+        .from('event_reports')
+        .select(
+          '*, events(title), '
+          'profiles!event_reports_reported_by_fkey(full_name)',
+        )
+        .inFilter('status', ['resolved', 'dismissed'])
+        .order('created_at', ascending: false)
+        .limit(100);
+    return rows.map(EventReport.fromJson).toList();
+  }
+
   Future<void> setStatus(String reportId, String status) async {
     final updated = await client
         .from('event_reports')

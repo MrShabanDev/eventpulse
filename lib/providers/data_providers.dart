@@ -153,6 +153,10 @@ final openReportsProvider = FutureProvider.autoDispose<List<EventReport>>((
   return ref.watch(reportRepositoryProvider).listOpen();
 });
 
+final closedReportsProvider = FutureProvider.autoDispose<List<EventReport>>((ref) async {
+  return ref.watch(reportRepositoryProvider).listClosed();
+});
+
 final allCategoriesProvider = FutureProvider.autoDispose<List<Category>>((
   ref,
 ) async {

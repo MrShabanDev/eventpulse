@@ -98,8 +98,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                     Text(event.title, style: AppTextStyles.title),
                     const VSpace(AppDimensions.sm),
                     Text(
-                      '${Formatters.date(event.date)} · '
-                      '${Formatters.dateRange(event.startTime, event.endTime)}',
+                      Formatters.dateRange(event.startTime, event.endTime),
                       style: AppTextStyles.bodySmall,
                     ),
                     Text(event.venue, style: AppTextStyles.bodySmall),

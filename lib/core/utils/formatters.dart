@@ -33,8 +33,15 @@ class Formatters {
 
   static String dateRange(DateTime? start, DateTime? end) {
     if (start == null) return '—';
-    if (end == null) return date(start);
-    return '${dateShort(start)} · ${time(start)} – ${time(end)}';
+    final localStart = start.toLocal();
+    if (end == null) return date(localStart);
+    final localEnd = end.toLocal();
+    final sameDay = localStart.year == localEnd.year &&
+        localStart.month == localEnd.month && localStart.day == localEnd.day;
+    if (!sameDay) {
+      return '${dateShort(localStart)} · ${time(localStart)} – ${dateShort(localEnd)} · ${time(localEnd)}';
+    }
+    return '${dateShort(localStart)} · ${time(localStart)} – ${time(localEnd)}';
   }
 
   /// "Starts in 2d 04h" / "Started 3h ago" countdown label (Batch 1).

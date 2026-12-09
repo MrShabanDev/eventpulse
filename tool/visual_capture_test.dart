@@ -17,6 +17,7 @@ import 'package:eventpulse/providers/auth_provider.dart';
 import 'package:eventpulse/providers/data_providers.dart';
 import 'package:eventpulse/repositories/auth_repository.dart';
 import 'package:eventpulse/screens/admin/admin_reports_screen.dart';
+import 'package:eventpulse/screens/attendee/ticket_detail_screen.dart';
 import 'package:eventpulse/screens/auth/onboarding_screen.dart';
 import 'package:eventpulse/screens/organizer/create_event_screen.dart';
 import 'package:eventpulse/screens/organizer/event_manage_screen.dart';
@@ -60,7 +61,9 @@ const _categories = [
 ];
 final _tickets = [
   Ticket(id: 'ticket-1', registrationId: 'registration-1', eventId: 'sample-event',
-      ticketCode: 'SAMPLE-ONLY-1', status: TicketStatus.valid, eventDate: DateTime(2030, 12, 14)),
+      ticketCode: 'EP-0123456789ABCDEF0123456789ABCDEF', status: TicketStatus.valid,
+      eventTitle: 'Tech Fest 2026', eventVenue: 'Main Auditorium', eventDate: DateTime(2030, 12, 14),
+      eventStartTime: DateTime(2030, 12, 14, 10), eventEndTime: DateTime(2030, 12, 14, 16)),
   Ticket(id: 'ticket-2', registrationId: 'registration-2', eventId: 'sample-event-2',
       ticketCode: 'SAMPLE-ONLY-2', status: TicketStatus.valid, eventDate: DateTime(2030, 12, 16)),
 ];
@@ -151,11 +154,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     final font = FontLoader('DMSans')..addFont(rootBundle.load('assets/fonts/DMSans-Variable.ttf'));
+    final icons = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await font.load();
+    await icons.load();
+    debugDisableShadows = false;
   });
 
   testWidgets('batch 1: discover', (tester) =>
       _capture(tester, '02-discover', const RoleShell(), UserRole.attendee));
+  testWidgets('batch 1: QR ticket', (tester) =>
+      _capture(tester, '04-ticket', const TicketDetailScreen(ticketId: 'ticket-1'), UserRole.attendee));
   testWidgets('batch 2: notifications', (tester) =>
       _capture(tester, '19-notifications', const RoleShell(), UserRole.attendee, openNotifications: true));
   testWidgets('batch 3: onboarding', (tester) =>

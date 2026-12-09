@@ -61,6 +61,8 @@ jobs:
           exit "$status"
       - name: Flutter analysis
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Test date formatting in a non-UTC timezone
+        run: TZ=America/Los_Angeles flutter test --no-pub test/formatters_test.dart
       - name: Run Flutter tests
         shell: bash
         run: |
@@ -234,7 +236,8 @@ jobs:
       # Temporary transport for reviewing synthetic thumbnails in this sandbox.
       - name: Prepare thumbnail transport
         run: |
-          python3 -m pip install --user Pillow==11.3.0
+          python3 -m pip install --user Pillow==11.3.0 zxing-cpp==2.3.0
+          python3 tool/verify_qr_capture.py
           python3 tool/export_visual_notices.py prepare
       - name: Export thumbnail chunks 00-09
         run: python3 tool/export_visual_notices.py emit 0 10
