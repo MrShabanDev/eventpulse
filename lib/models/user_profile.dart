@@ -71,7 +71,6 @@ class UserProfile {
       'department': department,
       'organization_name': organizationName,
       'avatar_url': avatarUrl,
-      'fcm_token': fcmToken,
     };
   }
 

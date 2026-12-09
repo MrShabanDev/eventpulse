@@ -5,6 +5,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/extensions.dart';
 import '../../core/utils/result.dart';
+import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../widgets/common/app_button.dart';
@@ -29,51 +30,41 @@ class VolunteersScreen extends ConsumerStatefulWidget {
 
 class _VolunteersScreenState extends ConsumerState<VolunteersScreen> {
   int _refresh = 0;
+  bool _assigning = false;
 
   Future<void> _assign() async {
-    final user = ref.read(currentUserProvider);
-    if (user == null) return;
-    final eligible = await ref
-        .read(volunteerRepositoryProvider)
-        .eligibleUsers(user.id)
-        .catchError((_) => <Map<String, dynamic>>[]);
-    if (!mounted || eligible.isEmpty) {
-      if (mounted) context.showError('No eligible users found.');
-      return;
-    }
-
-    final picked = await showDialog<Map<String, dynamic>>(
+    final email = await AppDialogs.input(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Assign volunteer'),
-        content: SizedBox(
-          width: double.infinity,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: eligible.length,
-            itemBuilder: (context, i) {
-              final u = eligible[i];
-              return ListTile(
-                leading: AvatarWidget(name: u['full_name'] as String? ?? '?'),
-                title: Text(u['full_name'] as String? ?? ''),
-                subtitle: Text(u['email'] as String? ?? ''),
-                onTap: () => Navigator.pop(context, u),
-              );
-            },
-          ),
-        ),
-      ),
+      title: 'Assign volunteer',
+      hint: 'Volunteer account email',
+      validator: Validators.email,
+      confirmLabel: 'Find account',
     );
-    if (picked == null || !mounted) return;
-
+    if (email == null || !mounted) return;
+    setState(() => _assigning = true);
     try {
-      await ref
-          .read(volunteerRepositoryProvider)
-          .assign(widget.eventId, picked['id'] as String);
-      setState(() => _refresh++);
-      if (mounted) context.showSuccess('Volunteer assigned.');
+      final picked = await ref.read(volunteerRepositoryProvider).lookupVolunteer(widget.eventId, email);
+      if (!mounted) return;
+      if (picked == null) {
+        context.showError('No active account found for that email.');
+        return;
+      }
+      final confirmed = await AppDialogs.confirm(
+        context: context,
+        title: 'Assign this volunteer?',
+        message: '${picked['full_name']} (${picked['email']}) will be able to scan tickets for this event.',
+        confirmLabel: 'Assign',
+      );
+      if (!confirmed || !mounted) return;
+      await ref.read(volunteerRepositoryProvider).assign(widget.eventId, picked['id'] as String);
+      if (mounted) {
+        setState(() => _refresh++);
+        context.showSuccess('Volunteer assigned.');
+      }
     } catch (e) {
       if (mounted) context.showError(ErrorMessages.friendly(e));
+    } finally {
+      if (mounted) setState(() => _assigning = false);
     }
   }
 
@@ -90,8 +81,10 @@ class _VolunteersScreenState extends ConsumerState<VolunteersScreen> {
       await ref
           .read(volunteerRepositoryProvider)
           .remove(assignmentId);
-      setState(() => _refresh++);
-      if (mounted) context.showSuccess('Volunteer removed.');
+      if (mounted) {
+        setState(() => _refresh++);
+        context.showSuccess('Volunteer removed.');
+      }
     } catch (e) {
       if (mounted) context.showError(ErrorMessages.friendly(e));
     }
@@ -113,6 +106,7 @@ class _VolunteersScreenState extends ConsumerState<VolunteersScreen> {
           if (snapshot.hasError) {
             return ErrorState(
               message: ErrorMessages.friendly(snapshot.error!),
+              onRetry: () => setState(() => _refresh++),
             );
           }
           final assignments = snapshot.data ?? [];
@@ -122,7 +116,8 @@ class _VolunteersScreenState extends ConsumerState<VolunteersScreen> {
               AppButton(
                 label: 'Assign volunteer',
                 icon: Icons.person_add_rounded,
-                onPressed: _assign,
+                isLoading: _assigning,
+                onPressed: _assigning ? null : _assign,
               ),
               const VSpace(AppDimensions.lg),
               if (assignments.isEmpty)

@@ -55,7 +55,7 @@ class AppEvent {
   int get seatsLeft => capacity - registrationCount;
   bool get isFull => seatsLeft <= 0;
   bool get isApproved => status == EventStatus.approved;
-  bool get isUpcoming => date.isAfter(DateTime.now().subtract(const Duration(days: 1)));
+  bool get isUpcoming => startTime.isAfter(DateTime.now());
 
   factory AppEvent.fromJson(Map<String, dynamic> json) {
     String? joinedName(dynamic value) {

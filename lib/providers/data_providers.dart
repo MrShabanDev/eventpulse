@@ -64,7 +64,7 @@ final seatRequestRepositoryProvider = Provider<SeatRequestRepository>(
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 final selectedCategoryProvider = StateProvider<String?>((ref) => null);
-// -1 opens the role dashboard; attendees start directly on Discover.
+// -1 opens the role dashboard; -2 opens event-level volunteer assignments.
 final bottomNavIndexProvider = StateProvider<int>((ref) => -1);
 
 // ---------------------------------------------------------------------------

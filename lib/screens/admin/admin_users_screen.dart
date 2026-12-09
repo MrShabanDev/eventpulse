@@ -123,7 +123,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   '${user.role.label} · '
-                                  '${suspended ? 'Suspended' : 'Active'}',
+                                  '${switch (user.status) {
+                                    AccountStatus.active => 'Active',
+                                    AccountStatus.suspended => 'Suspended',
+                                    AccountStatus.deletionRequested => 'Deletion requested',
+                                    AccountStatus.deleted => 'Deleted',
+                                  }}',
                                   style: AppTextStyles.caption.copyWith(
                                     color: suspended
                                         ? AppColors.error
@@ -134,7 +139,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               ],
                             ),
                           ),
-                          if (user.role != UserRole.admin)
+                          if (user.role != UserRole.admin &&
+                              (user.status == AccountStatus.active || user.status == AccountStatus.suspended))
                             AppButton(
                               label: suspended ? 'Reactivate' : 'Suspend',
                               variant: suspended

@@ -16,16 +16,8 @@ class VolunteerRepository extends BaseRepository {
 
   /// Volunteers assigned to an organizer's event (FR-VOL-01).
   Future<List<VolunteerAssignment>> assignmentsForEvent(String eventId) async {
-    final rows = await client
-        .from('volunteer_assignments')
-        .select(
-          '*, events(title, event_date), '
-          'profiles!volunteer_assignments_volunteer_id_fkey(full_name, email)',
-        )
-        .eq('event_id', eventId)
-        .order('assigned_at', ascending: true)
-        .limit(100);
-    return rows.map(VolunteerAssignment.fromJson).toList();
+    final rows = await client.rpc('event_volunteer_list', params: {'p_event_id': eventId});
+    return (rows as List).map((row) => VolunteerAssignment.fromJson(Map<String, dynamic>.from(row as Map))).toList();
   }
 
   /// Assigns any registered user as a volunteer for the event.
@@ -41,19 +33,17 @@ class VolunteerRepository extends BaseRepository {
     await client
         .from('volunteer_assignments')
         .delete()
-        .eq('id', assignmentId);
+        .eq('id', assignmentId).select('id').single();
   }
 
-  /// Eligible users an organizer can pick from (registered users who are
-  /// not the organizer themselves). Volunteers are regular accounts with
-  /// an event-level assignment (OD-13).
-  Future<List<Map<String, dynamic>>> eligibleUsers(String organizerId) async {
-    final rows = await client
-        .from('profiles')
-        .select('id, full_name, email, role')
-        .neq('id', organizerId)
-        .order('full_name', ascending: true)
-        .limit(100);
-    return rows;
+  /// Look up one active user by exact email, without exposing all profiles.
+  Future<Map<String, dynamic>?> lookupVolunteer(String eventId, String email) async {
+    final rows = await client.rpc('lookup_volunteer', params: {
+      'p_event_id': eventId,
+      'p_email': email.trim(),
+    });
+    final users = rows as List;
+    if (users.isEmpty) return null;
+    return Map<String, dynamic>.from(users.first as Map);
   }
 }

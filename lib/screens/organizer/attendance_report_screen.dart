@@ -25,12 +25,7 @@ class AttendanceReportScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Attendance report')),
       body: FutureBuilder(
-        future: Future.wait([
-          ref.read(eventRepositoryProvider).getById(eventId),
-          ref
-              .read(registrationRepositoryProvider)
-              .registrationsForEvent(eventId),
-        ]),
+        future: ref.read(eventRepositoryProvider).getById(eventId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const LoadingState(message: 'Loading report…');
@@ -40,11 +35,10 @@ class AttendanceReportScreen extends ConsumerWidget {
               message: ErrorMessages.friendly(snapshot.error!),
             );
           }
-          final event = snapshot.data![0] as dynamic;
-          final registrations = snapshot.data![1] as List<dynamic>;
-          final total = registrations.length;
-          final checkedIn =
-              registrations.where((r) => (r.checkedIn as bool)).length;
+          final event = snapshot.data!;
+          // Server-maintained counters cover all rows, not a paginated list.
+          final total = event.registrationCount;
+          final checkedIn = event.checkedInCount;
           final pct = Formatters.attendanceLabel(
             checkedIn: checkedIn,
             registrations: total,
@@ -55,7 +49,7 @@ class AttendanceReportScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(event.title as String, style: AppTextStyles.headline),
+                Text(event.title, style: AppTextStyles.headline),
                 const VSpace(AppDimensions.lg),
                 Row(
                   children: [

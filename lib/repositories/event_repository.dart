@@ -43,7 +43,10 @@ class EventRepository extends BaseRepository {
         .select(_selectWithJoins)
         .eq('id', eventId)
         .single();
-    return AppEvent.fromJson(row);
+    final event = AppEvent.fromJson(row);
+    if (event.organizerName != null) return event;
+    final name = await client.rpc('event_organizer_name', params: {'p_event_id': eventId});
+    return AppEvent.fromJson({...row, 'profiles': {'full_name': name}});
   }
 
   /// Organizer's own events (FR-EVT-05/06).

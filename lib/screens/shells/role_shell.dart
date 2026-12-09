@@ -44,7 +44,7 @@ class RoleShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(authProvider).role ?? UserRole.attendee;
-    final navIndex = ref.watch(bottomNavIndexProvider).clamp(-1, 3).toInt();
+    final navIndex = ref.watch(bottomNavIndexProvider).clamp(-2, 3).toInt();
     final index = role == UserRole.attendee && navIndex == -1 ? 0 : navIndex;
     final Widget roleHome = switch (role) {
       UserRole.attendee => const HomeScreen(),
@@ -66,14 +66,14 @@ class RoleShell extends ConsumerWidget {
             : const Duration(milliseconds: 200),
         child: KeyedSubtree(
           key: ValueKey('$role-$index'),
-          child: index == -1 ? roleHome : tabs[index],
+          child: index == -2 ? const VolunteerEventsScreen() : index == -1 ? roleHome : tabs[index],
         ),
       ),
       bottomNavigationBar: EPBottomNav(
         items: _items,
         // Role dashboards are reached from Profile; keep that tab selected
         // rather than leaving the shared dock without an active destination.
-        currentIndex: index == -1 ? 3 : index,
+        currentIndex: index < 0 ? 3 : index,
         onTap: (i) {
           ref.read(bottomNavIndexProvider.notifier).state = i;
           if (i == 0) {

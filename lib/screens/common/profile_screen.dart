@@ -93,6 +93,16 @@ class ProfileScreen extends ConsumerWidget {
                     context.go(AppRoutes.home);
                   },
                 ),
+              if (user != null && user.role != UserRole.volunteer)
+                _menuItem(
+                  context,
+                  icon: Icons.qr_code_scanner_rounded,
+                  label: 'Assigned events',
+                  onTap: () {
+                    ref.read(bottomNavIndexProvider.notifier).state = -2;
+                    context.go(AppRoutes.home);
+                  },
+                ),
               _menuItem(
                 context,
                 icon: Icons.edit_rounded,

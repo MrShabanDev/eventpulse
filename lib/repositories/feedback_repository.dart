@@ -29,12 +29,7 @@ class FeedbackRepository extends BaseRepository {
 
   /// Organizer view for their own events (FR-FBK-04).
   Future<List<EventFeedback>> forEvent(String eventId) async {
-    final rows = await client
-        .from('feedback')
-        .select('*, profiles!feedback_attendee_id_fkey(full_name)')
-        .eq('event_id', eventId)
-        .order('created_at', ascending: false)
-        .limit(200);
-    return rows.map(EventFeedback.fromJson).toList();
+    final rows = await client.rpc('event_feedback_list', params: {'p_event_id': eventId});
+    return (rows as List).map((row) => EventFeedback.fromJson(Map<String, dynamic>.from(row as Map))).toList();
   }
 }

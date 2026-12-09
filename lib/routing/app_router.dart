@@ -98,12 +98,9 @@ class AppRouter {
               return AppRoutes.home;
             }
           }
-          if (location.startsWith('/scanner') &&
-              role != UserRole.volunteer &&
-              role != UserRole.organizer &&
-              role != UserRole.admin) {
-            return AppRoutes.home;
-          }
+          // Any signed-in user may have an event-level volunteer assignment.
+          // The verification RPC, not the global role, authorizes each scan.
+
         }
         return null;
       },

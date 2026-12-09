@@ -1290,6 +1290,88 @@ begin
 end;
 $$;
 
+-- Event-level assignment users can be any active account, not just a global
+-- volunteer role. Lookup is exact-email and returns only the fields needed to
+-- confirm the selection; it is restricted to the owning organizer/admin.
+create or replace function public.lookup_volunteer(p_event_id uuid, p_email text)
+returns table(id uuid, full_name text, email text, role text)
+language plpgsql stable security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+begin
+  if not public.is_active_user() or not exists (
+    select 1 from public.events e where e.id = p_event_id and (e.organizer_id = auth.uid() or public.is_admin())
+  ) then raise exception 'permission denied'; end if;
+  if p_email is null or length(trim(p_email)) < 5 then raise exception 'email is required'; end if;
+  return query select p.id, p.full_name, p.email, p.role from public.profiles p
+    where lower(p.email) = lower(trim(p_email)) and p.account_status = 'active' and p.id <> auth.uid() limit 1;
+end;
+$$;
+
+create or replace function public.event_volunteer_list(p_event_id uuid)
+returns setof jsonb language plpgsql stable security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+begin
+  if not public.is_active_user() or not exists (
+    select 1 from public.events e where e.id = p_event_id and (e.organizer_id = auth.uid() or public.is_admin())
+  ) then raise exception 'permission denied'; end if;
+  return query select jsonb_build_object(
+    'id', va.id, 'event_id', va.event_id, 'volunteer_id', va.volunteer_id, 'assigned_at', va.assigned_at,
+    'profiles', jsonb_build_object('full_name', p.full_name, 'email', p.email)
+  ) from public.volunteer_assignments va join public.profiles p on p.id = va.volunteer_id
+    where va.event_id = p_event_id order by va.assigned_at;
+end;
+$$;
+
+create or replace function public.event_feedback_list(p_event_id uuid)
+returns setof jsonb language plpgsql stable security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+begin
+  if not public.is_active_user() or not exists (
+    select 1 from public.events e where e.id = p_event_id and (e.organizer_id = auth.uid() or public.is_admin())
+  ) then raise exception 'permission denied'; end if;
+  return query select jsonb_build_object(
+    'id', f.id, 'event_id', f.event_id, 'attendee_id', f.attendee_id, 'rating', f.rating,
+    'comment', f.comment, 'created_at', f.created_at, 'profiles', jsonb_build_object('full_name', p.full_name)
+  ) from public.feedback f join public.profiles p on p.id = f.attendee_id
+    where f.event_id = p_event_id order by f.created_at desc;
+end;
+$$;
+
+-- The safe public display name avoids exposing the organizer's private profile.
+create or replace function public.event_organizer_name(p_event_id uuid)
+returns text language sql stable security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+  select p.full_name from public.events e join public.profiles p on p.id = e.organizer_id
+   where e.id = p_event_id and (auth.uid() is null or public.is_active_user())
+     and (e.status = 'approved' or e.organizer_id = auth.uid() or public.is_admin()
+          or public.has_event_registration(e.id) or public.has_event_assignment(e.id));
+$$;
+
+create or replace function public.profile_is_active(p_user_id uuid)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public, extensions, pg_temp as $$
+  select exists(select 1 from public.profiles p where p.id = p_user_id and p.account_status = 'active');
+$$;
+drop policy if exists volunteer_assignments_write on public.volunteer_assignments;
+create policy volunteer_assignments_write on public.volunteer_assignments for all
+  using (public.is_active_user() and exists (select 1 from public.events e where e.id = event_id
+    and (e.organizer_id = auth.uid() or public.is_admin())))
+  with check (public.is_active_user() and public.profile_is_active(volunteer_id) and exists (
+    select 1 from public.events e where e.id = event_id and (e.organizer_id = auth.uid() or public.is_admin())));
+
+-- Scanners verify a supplied code through the RPC; they cannot enumerate all
+-- ticket codes simply because they are assigned to an event.
+drop policy if exists tickets_select on public.tickets;
+create policy tickets_select on public.tickets for select using (
+  exists (select 1 from public.registrations r where r.id = tickets.registration_id and r.attendee_id = auth.uid())
+  or exists (select 1 from public.events e where e.id = tickets.event_id and (e.organizer_id = auth.uid() or public.is_admin()))
+);
+
+revoke all on function public.lookup_volunteer(uuid,text), public.event_volunteer_list(uuid), public.event_feedback_list(uuid)
+  from public, anon;
+grant execute on function public.lookup_volunteer(uuid,text), public.event_volunteer_list(uuid), public.event_feedback_list(uuid)
+  to authenticated;
+
 -- Privileged business operations are callable by authenticated users only;
 -- each function still performs its own authorization check.
 revoke all on function public.register_for_event(uuid), public.verify_ticket(text,uuid),
