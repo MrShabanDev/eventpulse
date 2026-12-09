@@ -35,14 +35,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings --machine > /tmp/analysis.log 2>&1
+          dart analyze --no-fatal-warnings --format=machine > /tmp/analysis.log 2>&1
           status=$?
           cat /tmp/analysis.log
           python3 - <<'PY'
           from pathlib import Path
           import os
           count = 0
-          for row in Path('/tmp/analysis.log').read_text(errors='replace').splitlines():
+          rows = Path('/tmp/analysis.log').read_text(errors='replace').splitlines()
+          for row in rows:
               parts = row.split('|', 7)
               if len(parts) != 8 or parts[0] != 'ERROR':
                   continue
@@ -53,8 +54,13 @@ jobs:
               count += 1
               if count == 50:
                   break
+          if count == 0:
+              for row in rows[-20:]:
+                  print('::notice::' + row.replace('%', '%25'))
           PY
           exit "$status"
+      - name: Flutter analysis
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Run Flutter tests
         shell: bash
         run: |
