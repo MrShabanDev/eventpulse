@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -25,67 +26,160 @@ class ScannerScreen extends ConsumerStatefulWidget {
   ConsumerState<ScannerScreen> createState() => _ScannerScreenState();
 }
 
-class _ScannerScreenState extends ConsumerState<ScannerScreen> {
-  final MobileScannerController _controller = MobileScannerController(
-    detectionSpeed: DetectionSpeed.normal,
-    facing: CameraFacing.back,
-    formats: const [BarcodeFormat.qrCode],
-  );
+class _ScannerScreenState extends ConsumerState<ScannerScreen>
+    with WidgetsBindingObserver {
+  // The scanner widget does not manage app lifecycle for an externally supplied
+  // controller. Keep native start/stop/dispose operations serialized ourselves.
+  late MobileScannerController _controller;
+  late StreamSubscription<BarcodeCapture> _barcodes;
+  Future<void> _cameraOperations = Future<void>.value();
+  bool _disposed = false;
+  bool _foreground = true;
+  bool _cameraFault = false;
+  bool _resetting = false;
+  int _cameraGeneration = 0;
+  int _sessionGeneration = 0;
   bool _ready = false;
   bool _processing = false;
   VerificationOutcome? _lastOutcome;
   String? _lastCode;
 
+  MobileScannerController _newController() => MobileScannerController(
+        // Starting and stopping are coordinated below, rather than by the
+        // widget's automatic lifecycle behavior.
+        autoStart: false,
+        detectionSpeed: DetectionSpeed.normal,
+        facing: CameraFacing.back,
+        formats: const [BarcodeFormat.qrCode],
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _controller = _newController();
+    _barcodes = _controller.barcodes.listen(_onDetect);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    unawaited(_syncCamera());
+  }
+
+  /// Apply the latest desired state *after* any earlier platform operation.
+  /// This prevents a background/verification stop from racing a pending start.
+  Future<void> _syncCamera() {
+    _cameraOperations = _cameraOperations.then((_) async {
+      if (_disposed || !mounted || _resetting) return;
+      final shouldRun = _ready && _foreground && !_processing &&
+          _lastOutcome == null && !_cameraFault &&
+          ref.read(currentUserProvider) != null;
+      try {
+        if (shouldRun) {
+          await _controller.start();
+        } else {
+          await _controller.stop();
+        }
+      } catch (_) {
+        if (mounted && !_disposed) setState(() => _cameraFault = true);
+      }
+    });
+    return _cameraOperations;
+  }
+
+  /// A permission-denied controller cannot start again in mobile_scanner 5.x.
+  /// Recreate it only on an explicit retry, after the old platform view closes.
+  void _retryCamera() {
+    if (_resetting || _disposed) return;
+    setState(() => _resetting = true);
+    _cameraOperations = _cameraOperations.then((_) async {
+      if (_disposed) return;
+      try {
+        await _barcodes.cancel();
+        await _controller.dispose();
+        if (_disposed || !mounted) return;
+        _controller = _newController();
+        _barcodes = _controller.barcodes.listen(_onDetect);
+        setState(() {
+          _cameraGeneration++;
+          _cameraFault = false;
+          _resetting = false;
+        });
+      } catch (_) {
+        if (mounted && !_disposed) {
+          setState(() {
+            _cameraFault = true;
+            _resetting = false;
+          });
+        }
+      }
+    });
+    unawaited(_syncCamera());
+  }
+
+  void _sessionChanged(String? previous, String? next) {
+    if (previous == next) return;
+    // Even a return to the same account represents a new session; an older
+    // in-flight verification must never update its UI or continue to an RPC.
+    _sessionGeneration++;
+    if (_processing || _lastOutcome != null || _lastCode != null) {
+      setState(() {
+        _processing = false;
+        _lastOutcome = null;
+        _lastCode = null;
+      });
+    }
+    unawaited(_syncCamera());
+  }
+
   @override
   void dispose() {
-    _controller.dispose();
+    _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_barcodes.cancel());
+    // Wait for a pending native start/stop before releasing the controller.
+    unawaited(_cameraOperations.then((_) => _controller.dispose()).catchError((_) {}));
     super.dispose();
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
-    if (_processing || _lastOutcome != null) return;
+    if (!_foreground || _processing || _lastOutcome != null) return;
     final code = capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;
     if (code == null || code.isEmpty) return;
     await _verify(code);
   }
 
-  bool _isCurrentSession(String userId) {
-    if (!mounted) return false;
-    if (ref.read(currentUserProvider)?.id == userId) return true;
-    setState(() {
-      _processing = false;
-      _lastCode = null;
-    });
-    return false;
-  }
+  bool _isCurrentSession(String userId, int generation) =>
+      mounted && !_disposed && generation == _sessionGeneration &&
+      ref.read(currentUserProvider)?.id == userId;
 
   Future<void> _verify(String code) async {
     if (_processing) return;
     final userId = ref.read(currentUserProvider)?.id;
     if (userId == null) return;
+    final generation = _sessionGeneration;
     final connectivity = ref.read(connectivityServiceProvider);
     final repository = ref.read(ticketRepositoryProvider);
     setState(() {
       _processing = true;
       _lastCode = code;
     });
-    try {
-      await _controller.stop();
-    } catch (_) {
-      // Verification is still safe: _processing blocks all other detections.
-    }
-    if (!_isCurrentSession(userId)) return;
+    await _syncCamera();
+    if (!_isCurrentSession(userId, generation)) return;
     VerificationOutcome outcome;
     try {
       final online = await connectivity.isOnline;
-      if (!_isCurrentSession(userId)) return;
+      if (!_isCurrentSession(userId, generation)) return;
       outcome = online
           ? await repository.verifyTicket(ticketCode: code, eventId: widget.eventId)
           : VerificationOutcome.offline;
     } catch (_) {
       outcome = VerificationOutcome.unknown;
     }
-    if (!_isCurrentSession(userId)) return;
+    if (!_isCurrentSession(userId, generation)) return;
     setState(() {
       _lastOutcome = outcome;
       _processing = false;
@@ -97,11 +191,12 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
       _lastOutcome = null;
       _lastCode = null;
     });
-    // Re-mounting MobileScanner restarts its controller automatically.
+    unawaited(_syncCamera());
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(currentUserProvider.select((user) => user?.id), _sessionChanged);
     if (!_ready) {
       return Scaffold(
         body: SafeArea(
@@ -118,7 +213,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                     message: 'The camera is used only to read QR tickets while you scan. It stays off the rest of the time.',
                   ),
                 ),
-                EPPrimaryButton(label: 'Allow camera', trailingIcon: Icons.arrow_forward_rounded, onPressed: () => setState(() => _ready = true)),
+                EPPrimaryButton(label: 'Allow camera', trailingIcon: Icons.arrow_forward_rounded, onPressed: () {
+                  setState(() => _ready = true);
+                  unawaited(_syncCamera());
+                }),
                 const SizedBox(height: 10),
                 EPOutlineButton(label: 'Not now', onPressed: () => Navigator.pop(context)),
               ],
@@ -129,6 +227,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     }
     final outcome = _lastOutcome;
     if (outcome != null) return _resultScreen(context, outcome);
+    if (_resetting) return const Scaffold(body: Center(child: EPLoadingState(message: 'Starting camera…')));
+    if (_cameraFault) {
+      return _cameraError(context, const MobileScannerException(errorCode: MobileScannerErrorCode.genericError));
+    }
     final event = ref.watch(eventDetailProvider(widget.eventId)).valueOrNull;
 
     return Scaffold(
@@ -137,8 +239,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
         fit: StackFit.expand,
         children: [
           MobileScanner(
+            key: ValueKey(_cameraGeneration),
             controller: _controller,
-            onDetect: _onDetect,
             errorBuilder: (context, error, child) => _cameraError(context, error),
           ),
           ValueListenableBuilder<MobileScannerState>(
@@ -214,6 +316,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
+              EPOutlineButton(label: 'Try camera again', onPressed: _retryCamera),
+              const SizedBox(height: 10),
               EPOutlineButton(label: 'Back', onPressed: () => Navigator.pop(context)),
             ],
           ),
