@@ -37,7 +37,7 @@ class NotificationRepository extends BaseRepository {
   Future<void> markRead(String notificationId) async {
     await client
         .from('notifications')
-        .update({'is_read': true}).eq('id', notificationId);
+        .update({'is_read': true}).eq('id', notificationId).select('id').single();
   }
 
   Future<void> markAllRead(String userId) async {

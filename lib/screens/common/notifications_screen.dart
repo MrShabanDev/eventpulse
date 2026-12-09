@@ -38,6 +38,7 @@ class NotificationsScreen extends ConsumerWidget {
               if (user == null) return;
               try {
                 await ref.read(notificationRepositoryProvider).markAllRead(user.id);
+                ref.invalidate(notificationsProvider);
               } catch (e) {
                 if (context.mounted) context.showError(ErrorMessages.friendly(e));
               }
@@ -66,6 +67,7 @@ class NotificationsScreen extends ConsumerWidget {
                 onTap: () async {
                   try {
                     await ref.read(notificationRepositoryProvider).markRead(notification.id);
+                    ref.invalidate(notificationsProvider);
                   } catch (e) {
                     if (context.mounted) context.showError(ErrorMessages.friendly(e));
                     return;

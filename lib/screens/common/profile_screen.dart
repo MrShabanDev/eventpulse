@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/extensions.dart';
+import '../../core/utils/result.dart';
 import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
@@ -140,9 +142,13 @@ class ProfileScreen extends ConsumerWidget {
                     confirmLabel: 'Sign out',
                   );
                   if (!confirmed) return;
-                  await ref.read(authProvider.notifier).signOut();
-                  ref.read(bottomNavIndexProvider.notifier).state = -1;
-                  if (context.mounted) context.go(AppRoutes.login);
+                  try {
+                    await ref.read(authProvider.notifier).signOut();
+                    ref.read(bottomNavIndexProvider.notifier).state = -1;
+                    if (context.mounted) context.go(AppRoutes.login);
+                  } catch (e) {
+                    if (context.mounted) context.showError(ErrorMessages.friendly(e));
+                  }
                 },
               ),
             ],
