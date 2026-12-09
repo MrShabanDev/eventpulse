@@ -104,6 +104,7 @@ jobs:
           {
             psql -v ON_ERROR_STOP=1 -f test/database/supabase_stub.sql &&
             psql -v ON_ERROR_STOP=1 -f supabase/schema.sql &&
+            psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql &&
             psql -v ON_ERROR_STOP=1 -f test/database/security_test.sql
           } 2>&1 | tee /tmp/database-test.log || {
             tail -n 20 /tmp/database-test.log | while IFS= read -r line; do
@@ -111,6 +112,34 @@ jobs:
             done
             exit 1
           }
+
+      - name: Test an early migration upgrade with preserved legacy data
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::Upgrade fixture failed at line $LINENO"' ERR
+          createdb eventpulse_upgrade_test
+          export PGDATABASE=eventpulse_upgrade_test
+          psql -v ON_ERROR_STOP=1 -f test/database/supabase_stub.sql
+          awk '/^-- Security and confirmation-flow hardening for new installations\./ {exit} {print}' supabase/schema.sql | psql -v ON_ERROR_STOP=1
+          psql -v ON_ERROR_STOP=1 -f test/database/fixtures/early_security_migration.sql
+          psql -v ON_ERROR_STOP=1 -f test/database/legacy_data.sql
+          if psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql > /tmp/expected-upgrade-error.log 2>&1; then
+            echo 'Upgrade accepted conflicting reminders' >&2; exit 1
+          fi
+          grep -q 'duplicate event reminders exist' /tmp/expected-upgrade-error.log
+          psql -v ON_ERROR_STOP=1 -f test/database/duplicate_preflight_verify.sql
+          # Resolve only the synthetic conflict in this isolated fixture.
+          psql -v ON_ERROR_STOP=1 -c "delete from public.notifications where id = '90000000-0000-0000-0000-000000000004'; update public.platform_settings set value = 'invalid' where key = 'reminder_hours_before';"
+          if psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql > /tmp/expected-upgrade-error.log 2>&1; then
+            echo 'Upgrade accepted an invalid existing setting' >&2; exit 1
+          fi
+          grep -q 'invalid platform settings exist' /tmp/expected-upgrade-error.log
+          psql -v ON_ERROR_STOP=1 -c "update public.platform_settings set value = '24' where key = 'reminder_hours_before';"
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql
+          psql -v ON_ERROR_STOP=1 -f test/database/upgrade_verify.sql
+          psql -v ON_ERROR_STOP=1 -f test/database/security_test.sql
 
   edge-function-tests:
     runs-on: ubuntu-latest

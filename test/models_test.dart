@@ -24,6 +24,18 @@ void main() {
       expect(profile.toUpdateJson().containsKey('fcm_token'), isFalse);
     });
 
+    test('can clear optional profile information without clearing other fields', () {
+      const profile = UserProfile(
+        id: 'u', email: 'a@example.test', fullName: 'A', phone: '123',
+        role: UserRole.attendee, status: AccountStatus.active,
+        university: 'Old university', department: 'Physics',
+      );
+      final updated = profile.copyWith(clearUniversity: true);
+      expect(updated.university, isNull);
+      expect(updated.department, 'Physics');
+      expect(updated.toUpdateJson()['university'], isNull);
+    });
+
     test('defaults unknown role to attendee', () {
       final profile = UserProfile.fromJson({
         'id': 'u2',

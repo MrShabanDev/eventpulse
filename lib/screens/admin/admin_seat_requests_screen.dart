@@ -7,6 +7,7 @@ import '../../core/utils/extensions.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/result.dart';
 import '../../providers/data_providers.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/empty_state.dart';
@@ -16,11 +17,35 @@ import '../../widgets/common/section_header.dart';
 
 /// Additional-seat decisions (FR-SEA-05..08, UC-04).
 /// Approval updates capacity server-side; rejection leaves it unchanged.
-class AdminSeatRequestsScreen extends ConsumerWidget {
+class AdminSeatRequestsScreen extends ConsumerStatefulWidget {
   const AdminSeatRequestsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminSeatRequestsScreen> createState() => _AdminSeatRequestsScreenState();
+}
+
+class _AdminSeatRequestsScreenState extends ConsumerState<AdminSeatRequestsScreen> {
+  final Set<String> _busy = {};
+
+  Future<void> _decide(String requestId, bool approved) async {
+    final userId = ref.read(currentUserProvider)?.id;
+    if (_busy.contains(requestId) || userId == null) return;
+    final repository = ref.read(adminRepositoryProvider);
+    setState(() => _busy.add(requestId));
+    try {
+      await repository.decideSeatRequest(requestId: requestId, approved: approved);
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
+      ref.invalidate(pendingSeatRequestsProvider);
+      context.showSuccess(approved ? 'Approved. Capacity updated.' : 'Request rejected. Capacity unchanged.');
+    } catch (e) {
+      if (mounted && ref.read(currentUserProvider)?.id == userId) context.showError(ErrorMessages.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busy.remove(requestId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final requestsAsync = ref.watch(pendingSeatRequestsProvider);
 
     return Scaffold(
@@ -63,56 +88,16 @@ class AdminSeatRequestsScreen extends ConsumerWidget {
                           child: AppButton(
                             label: 'Reject',
                             variant: AppButtonVariant.outline,
-                            onPressed: () async {
-                              try {
-                                await ref
-                                    .read(adminRepositoryProvider)
-                                    .decideSeatRequest(
-                                      requestId: request.id,
-                                      approved: false,
-                                    );
-                                ref.invalidate(pendingSeatRequestsProvider);
-                                if (context.mounted) {
-                                  context.showSuccess(
-                                    'Request rejected. Capacity unchanged.',
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  context.showError(
-                                    ErrorMessages.friendly(e),
-                                  );
-                                }
-                              }
-                            },
+                            isLoading: _busy.contains(request.id),
+                            onPressed: () => _decide(request.id, false),
                           ),
                         ),
                         const HSpace(AppDimensions.md),
                         Expanded(
                           child: AppButton(
                             label: 'Approve',
-                            onPressed: () async {
-                              try {
-                                await ref
-                                    .read(adminRepositoryProvider)
-                                    .decideSeatRequest(
-                                      requestId: request.id,
-                                      approved: true,
-                                    );
-                                ref.invalidate(pendingSeatRequestsProvider);
-                                if (context.mounted) {
-                                  context.showSuccess(
-                                    'Approved. Capacity updated.',
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  context.showError(
-                                    ErrorMessages.friendly(e),
-                                  );
-                                }
-                              }
-                            },
+                            isLoading: _busy.contains(request.id),
+                            onPressed: () => _decide(request.id, true),
                           ),
                         ),
                       ],

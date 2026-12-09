@@ -54,7 +54,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
     final user = ref.read(currentUserProvider);
     if (user == null) return;
 
@@ -72,8 +72,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         organizationName: _organization.text.trim().isEmpty
             ? null
             : _organization.text.trim(),
+        clearUniversity: _university.text.trim().isEmpty,
+        clearDepartment: _department.text.trim().isEmpty,
+        clearOrganizationName: _organization.text.trim().isEmpty,
       );
       await ref.read(authRepositoryProvider).updateProfile(updated);
+      if (!mounted || ref.read(currentUserProvider)?.id != user.id) return;
       ref.read(authProvider.notifier).updateLocalProfile(updated);
       if (mounted) {
         context.showSuccess('Profile updated.');

@@ -9,6 +9,8 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/result.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/data_providers.dart';
+import '../../providers/auth_provider.dart';
+import '../../models/enums.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_dialogs.dart';
@@ -34,50 +36,60 @@ class _EventReviewDetailScreenState
   bool _busy = false;
 
   Future<void> _approve() async {
-    final confirmed = await AppDialogs.confirm(
-      context: context,
-      title: 'Approve this event?',
-      message: 'The event will become publicly available for registration.',
-      confirmLabel: 'Approve',
-    );
-    if (!confirmed || !mounted) return;
+    if (_busy) return;
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId == null) return;
     setState(() => _busy = true);
     try {
+      final confirmed = await AppDialogs.confirm(
+        context: context,
+        title: 'Approve this event?',
+        message: 'The event will become publicly available for registration.',
+        confirmLabel: 'Approve',
+      );
+      if (!confirmed || !mounted || ref.read(currentUserProvider)?.id != userId) return;
       await ref.read(adminRepositoryProvider).approveEvent(widget.eventId);
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
       ref.invalidate(pendingReviewProvider);
-      if (mounted) {
-        context.showSuccess('Event approved.');
-        context.pop();
-      }
+      ref.invalidate(reviewEventsProvider);
+      ref.invalidate(eventDetailProvider(widget.eventId));
+      context.showSuccess('Event approved.');
+      context.pop();
     } catch (e) {
-      if (mounted) context.showError(ErrorMessages.friendly(e));
+      if (mounted && ref.read(currentUserProvider)?.id == userId) {
+        context.showError(ErrorMessages.friendly(e));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _reject() async {
-    final reason = await AppDialogs.input(
-      context: context,
-      title: 'Reject event',
-      hint: 'Explain what needs to change…',
-      multiline: true,
-      validator: Validators.rejectionReason,
-      confirmLabel: 'Reject',
-    );
-    if (reason == null || !mounted) return;
+    if (_busy) return;
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId == null) return;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(adminRepositoryProvider)
-          .rejectEvent(widget.eventId, reason);
+      final reason = await AppDialogs.input(
+        context: context,
+        title: 'Reject event',
+        hint: 'Explain what needs to change…',
+        multiline: true,
+        validator: Validators.rejectionReason,
+        confirmLabel: 'Reject',
+      );
+      if (reason == null || !mounted || ref.read(currentUserProvider)?.id != userId) return;
+      await ref.read(adminRepositoryProvider).rejectEvent(widget.eventId, reason);
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
       ref.invalidate(pendingReviewProvider);
-      if (mounted) {
-        context.showSuccess('Event rejected. Organizer notified.');
-        context.pop();
-      }
+      ref.invalidate(reviewEventsProvider);
+      ref.invalidate(eventDetailProvider(widget.eventId));
+      context.showSuccess('Event rejected. Organizer notified.');
+      context.pop();
     } catch (e) {
-      if (mounted) context.showError(ErrorMessages.friendly(e));
+      if (mounted && ref.read(currentUserProvider)?.id == userId) {
+        context.showError(ErrorMessages.friendly(e));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -128,7 +140,7 @@ class _EventReviewDetailScreenState
                 ),
               ),
               const VSpace(AppDimensions.xl),
-              Row(
+              if (event.status == EventStatus.pendingReview) Row(
                 children: [
                   Expanded(
                     child: AppButton(
@@ -149,6 +161,9 @@ class _EventReviewDetailScreenState
                     ),
                   ),
                 ],
+              ) else Text(
+                'Current status: ${event.status.label}',
+                style: AppTextStyles.label,
               ),
             ],
           ),

@@ -1,4 +1,9 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final connectivityServiceProvider = Provider<ConnectivityService>(
+  (ref) => ConnectivityService(Connectivity()),
+);
 
 /// Online/offline detection. QR verification and registration require
 /// internet (FR-TKT-11, BR-11) — the UI checks this before sensitive calls.

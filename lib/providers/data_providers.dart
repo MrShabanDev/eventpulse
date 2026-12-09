@@ -138,6 +138,10 @@ final pendingReviewProvider = FutureProvider.autoDispose<List<AppEvent>>((
       .listByStatus(EventStatus.pendingReview);
 });
 
+final reviewEventsProvider = FutureProvider.autoDispose.family<List<AppEvent>, EventStatus>(
+  (ref, status) => ref.watch(eventRepositoryProvider).listByStatus(status),
+);
+
 final pendingSeatRequestsProvider =
     FutureProvider.autoDispose<List<SeatRequest>>((ref) async {
       return ref.watch(adminRepositoryProvider).pendingSeatRequests();

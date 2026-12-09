@@ -28,10 +28,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(authRepositoryProvider).updateNotificationPreferences(
         user.id, pushEnabled: push, emailEnabled: email,
       );
+      if (!mounted || ref.read(currentUserProvider)?.id != user.id) return;
       ref.read(authProvider.notifier).updateLocalProfile(user.copyWith(
         pushEnabled: push, emailEnabled: email,
       ));
-      if (mounted) context.showSuccess('Notification preferences saved.');
+      context.showSuccess('Notification preferences saved.');
     } catch (e) {
       if (mounted) context.showError(ErrorMessages.friendly(e));
     } finally {

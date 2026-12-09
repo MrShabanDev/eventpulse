@@ -97,6 +97,7 @@ class AppRouter {
             return AppRoutes.home;
           }
           if (location == AppRoutes.createEvent ||
+              location.startsWith('/edit-event') ||
               location.startsWith('/event-manage') ||
               location.startsWith('/event-registrations') ||
               location.startsWith('/attendance-report') ||

@@ -31,8 +31,13 @@ class ReportRepository extends BaseRepository {
   }
 
   Future<void> setStatus(String reportId, String status) async {
-    await client
+    final updated = await client
         .from('event_reports')
-        .update({'status': status}).eq('id', reportId).select('id').single();
+        .update({'status': status})
+        .eq('id', reportId)
+        .eq('status', 'open')
+        .select('id')
+        .maybeSingle();
+    if (updated == null) throw StateError('This report is no longer open.');
   }
 }

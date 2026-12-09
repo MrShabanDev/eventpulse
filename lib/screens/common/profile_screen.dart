@@ -111,8 +111,10 @@ class ProfileScreen extends ConsumerWidget {
                   );
                   if (!confirmed || !context.mounted) return;
                   try {
-                    await ref.read(authProvider.notifier).signOut();
-                    ref.read(bottomNavIndexProvider.notifier).state = -1;
+                    final auth = ref.read(authProvider.notifier);
+                    final nav = ref.read(bottomNavIndexProvider.notifier);
+                    await auth.signOut();
+                    nav.state = -1;
                     if (context.mounted) context.go(AppRoutes.login);
                   } catch (e) {
                     if (context.mounted) context.showError(ErrorMessages.friendly(e));

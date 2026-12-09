@@ -91,6 +91,9 @@ class UserProfile {
     bool? pushEnabled,
     bool? emailEnabled,
     AccountStatus? status,
+    bool clearUniversity = false,
+    bool clearDepartment = false,
+    bool clearOrganizationName = false,
   }) {
     return UserProfile(
       id: id,
@@ -99,9 +102,9 @@ class UserProfile {
       phone: phone ?? this.phone,
       role: role,
       status: status ?? this.status,
-      university: university ?? this.university,
-      department: department ?? this.department,
-      organizationName: organizationName ?? this.organizationName,
+      university: clearUniversity ? null : (university ?? this.university),
+      department: clearDepartment ? null : (department ?? this.department),
+      organizationName: clearOrganizationName ? null : (organizationName ?? this.organizationName),
       avatarUrl: avatarUrl ?? this.avatarUrl,
       fcmToken: fcmToken ?? this.fcmToken,
       pushEnabled: pushEnabled ?? this.pushEnabled,

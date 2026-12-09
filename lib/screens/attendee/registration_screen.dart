@@ -16,7 +16,6 @@ import '../../widgets/common/app_card.dart';
 import '../../widgets/common/error_state.dart';
 import '../../widgets/common/loading_state.dart';
 import '../../widgets/common/section_header.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 
 /// Registration review + confirm (FR-REG-05/06, UC-03).
 /// The actual insert happens server-side in the `register_for_event` RPC
@@ -35,41 +34,43 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   bool _submitting = false;
 
   Future<void> _confirm() async {
-    final online = await ConnectivityService(Connectivity()).isOnline;
-    if (!online) {
-      if (mounted) {
+    if (_submitting) return;
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId == null) return;
+    final repository = ref.read(registrationRepositoryProvider);
+    final connectivity = ref.read(connectivityServiceProvider);
+    setState(() => _submitting = true);
+    try {
+      final online = await connectivity.isOnline;
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
+      if (!online) {
         context.showError(
           'No internet connection. The operation has not been completed.',
         );
+        return;
       }
-      return;
-    }
-
-    setState(() => _submitting = true);
-    try {
-      final ticket = await ref
-          .read(registrationRepositoryProvider)
-          .registerForEvent(widget.eventId);
+      final ticket = await repository.registerForEvent(widget.eventId);
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
       ref.invalidate(myTicketsProvider);
       ref.invalidate(myRegistrationsProvider);
       ref.invalidate(eventDetailProvider(widget.eventId));
-      if (mounted) {
-        context.go(AppRoutes.registrationSuccessPath(ticket.eventId));
-      }
+      context.go(AppRoutes.registrationSuccessPath(ticket.eventId));
     } catch (e) {
-      // Idempotent retry: already registered → show existing ticket.
-      final user = ref.read(currentUserProvider);
-      if (user != null) {
-        final existing = await ref
-            .read(registrationRepositoryProvider)
-            .existingTicket(widget.eventId, user.id)
-            .catchError((_) => null);
-        if (existing != null && mounted) {
-          context.go(AppRoutes.registrationSuccessPath(widget.eventId));
-          return;
-        }
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
+      // The RPC is idempotent. If its response was lost, reconcile with the
+      // existing confirmed ticket without creating another registration.
+      final existing = await repository
+          .existingTicket(widget.eventId, userId)
+          .catchError((_) => null);
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
+      if (existing != null) {
+        ref.invalidate(myTicketsProvider);
+        ref.invalidate(myRegistrationsProvider);
+        ref.invalidate(eventDetailProvider(widget.eventId));
+        context.go(AppRoutes.registrationSuccessPath(widget.eventId));
+        return;
       }
-      if (mounted) context.showError(ErrorMessages.friendly(e));
+      context.showError(ErrorMessages.friendly(e));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

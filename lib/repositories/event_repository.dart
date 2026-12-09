@@ -49,6 +49,17 @@ class EventRepository extends BaseRepository {
     return AppEvent.fromJson({...row, 'profiles': {'full_name': name}});
   }
 
+  /// Look up an event by a client-generated draft ID before a retry. A null
+  /// result means no visible row; network/authorization errors are not hidden.
+  Future<AppEvent?> findByIdForSave(String eventId) async {
+    final row = await client
+        .from('events')
+        .select()
+        .eq('id', eventId)
+        .maybeSingle();
+    return row == null ? null : AppEvent.fromJson(row);
+  }
+
   /// Organizer's own events (FR-EVT-05/06).
   Future<List<AppEvent>> listMine(String organizerId) async {
     final rows = await client
@@ -63,7 +74,10 @@ class EventRepository extends BaseRepository {
   Future<AppEvent> create(AppEvent event) async {
     final row = await client
         .from('events')
-        .insert(event.toJson())
+        .insert({
+          ...event.toJson(),
+          if (event.id.isNotEmpty) 'id': event.id,
+        })
         .select(_selectWithJoins)
         .single();
     return AppEvent.fromJson(row);

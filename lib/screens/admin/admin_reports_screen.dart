@@ -7,6 +7,7 @@ import '../../core/utils/extensions.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/result.dart';
 import '../../providers/data_providers.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/empty_state.dart';
@@ -15,11 +16,42 @@ import '../../widgets/common/loading_state.dart';
 import '../../widgets/common/section_header.dart';
 
 /// Reported events review (FR-ADM-05).
-class AdminReportsScreen extends ConsumerWidget {
+class AdminReportsScreen extends ConsumerStatefulWidget {
   const AdminReportsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminReportsScreen> createState() => _AdminReportsScreenState();
+}
+
+class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
+  final Set<String> _busy = {};
+
+  Future<void> _decide(String reportId, String status) async {
+    final userId = ref.read(currentUserProvider)?.id;
+    if (_busy.contains(reportId) || userId == null) return;
+    final repository = ref.read(reportRepositoryProvider);
+    setState(() => _busy.add(reportId));
+    try {
+      await repository.setStatus(reportId, status);
+      if (!mounted || ref.read(currentUserProvider)?.id != userId) return;
+      ref.invalidate(openReportsProvider);
+      context.showSuccess(status == 'resolved' ? 'Report resolved.' : 'Report dismissed.');
+    } catch (e) {
+      if (mounted && ref.read(currentUserProvider)?.id == userId) {
+        if (e is StateError) {
+          ref.invalidate(openReportsProvider);
+          context.showError('This report is no longer open.');
+        } else {
+          context.showError(ErrorMessages.friendly(e));
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(reportId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final reportsAsync = ref.watch(openReportsProvider);
 
     return Scaffold(
@@ -73,46 +105,16 @@ class AdminReportsScreen extends ConsumerWidget {
                           child: AppButton(
                             label: 'Dismiss',
                             variant: AppButtonVariant.outline,
-                            onPressed: () async {
-                              try {
-                                await ref
-                                    .read(reportRepositoryProvider)
-                                    .setStatus(report.id, 'dismissed');
-                                ref.invalidate(openReportsProvider);
-                                if (context.mounted) {
-                                  context.showSuccess('Report dismissed.');
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  context.showError(
-                                    ErrorMessages.friendly(e),
-                                  );
-                                }
-                              }
-                            },
+                            isLoading: _busy.contains(report.id),
+                            onPressed: () => _decide(report.id, 'dismissed'),
                           ),
                         ),
                         const HSpace(AppDimensions.md),
                         Expanded(
                           child: AppButton(
                             label: 'Mark resolved',
-                            onPressed: () async {
-                              try {
-                                await ref
-                                    .read(reportRepositoryProvider)
-                                    .setStatus(report.id, 'resolved');
-                                ref.invalidate(openReportsProvider);
-                                if (context.mounted) {
-                                  context.showSuccess('Report resolved.');
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  context.showError(
-                                    ErrorMessages.friendly(e),
-                                  );
-                                }
-                              }
-                            },
+                            isLoading: _busy.contains(report.id),
+                            onPressed: () => _decide(report.id, 'resolved'),
                           ),
                         ),
                       ],

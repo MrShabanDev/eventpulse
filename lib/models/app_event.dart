@@ -132,6 +132,8 @@ class AppEvent {
     String? posterUrl,
     String? contactEmail,
     String? contactPhone,
+    bool clearContactEmail = false,
+    bool clearContactPhone = false,
   }) {
     return AppEvent(
       id: id,
@@ -146,8 +148,8 @@ class AppEvent {
       capacity: capacity ?? this.capacity,
       status: status ?? this.status,
       posterUrl: posterUrl ?? this.posterUrl,
-      contactEmail: contactEmail ?? this.contactEmail,
-      contactPhone: contactPhone ?? this.contactPhone,
+      contactEmail: clearContactEmail ? null : (contactEmail ?? this.contactEmail),
+      contactPhone: clearContactPhone ? null : (contactPhone ?? this.contactPhone),
       registrationCount: registrationCount,
       checkedInCount: checkedInCount,
       categoryName: categoryName,
