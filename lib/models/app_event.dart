@@ -109,8 +109,10 @@ class AppEvent {
         'description': description,
         'category_id': categoryId,
         'event_date': date.toIso8601String().substring(0, 10),
-        'start_time': startTime.toIso8601String(),
-        'end_time': endTime.toIso8601String(),
+        // PostgreSQL timestamptz must receive an explicit offset; a local
+        // ISO string without one would be interpreted in the server zone.
+        'start_time': startTime.toUtc().toIso8601String(),
+        'end_time': endTime.toUtc().toIso8601String(),
         'venue': venue,
         'capacity': capacity,
         'status': status.value,

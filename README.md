@@ -1,289 +1,123 @@
-# EventPulse — Event Management & Smart Ticketing Platform
+# EventPulse
 
-A complete Flutter application for discovering events, registering for free
-events, issuing QR tickets, verifying attendance online, and managing the
-whole platform with four roles: **Attendee, Organizer, Volunteer, Admin**.
+EventPulse is a Flutter event-discovery and smart-ticketing application with attendee, organizer, volunteer and admin workflows. It uses Riverpod, go_router, Supabase Auth/PostgreSQL/Storage/Realtime/Edge Functions and Firebase Cloud Messaging (FCM). Events are free; there is no payment or offline check-in flow.
 
-Built from the EventPulse SRS (Release 1.0) with a **Supabase** backend
-(auth, PostgreSQL, storage, realtime, Edge Functions) and **Firebase Cloud
-Messaging** for push notifications.
+> **Development status:** this is not yet a verified production release. Automated Flutter tests, an isolated PostgreSQL fixture and mocked Edge Function tests run in GitHub Actions. A configured Supabase/Firebase project, release/iOS builds, real devices, delivery providers, concurrency, accessibility and pixel-level comparisons against all eight reference batches have **not** been validated end to end. An Android debug APK has compiled in CI without private configuration. See [implementation status](docs/IMPLEMENTATION_REPORT.md) and the [QA report](docs/QA_REPORT.md).
 
-> **Design note:** The Google Drive design file could not be opened from the
-> build environment, so the app uses a professional, centralized design
-> system (indigo + amber, Poppins/Inter). All colors live in
-> `lib/core/theme/app_colors.dart` — share the design as PDF/PNG and the
-> theme can be matched exactly by editing that one file. See
-> `docs/ANALYSIS.md` and `docs/RTM.md`.
+## Design and architecture
 
----
+- [Batch-wise design canvas](docs/DESIGN_CANVAS.html) — includes the supplied reference boards, implementation mapping and outstanding work. Board images are references, **not app screenshots**.
+- Batch 1 supplies the master palette, bundled DM Sans font, spacing, radii and motion. Tokens live in `lib/core/theme/`; reusable `EP*` widgets live in `lib/widgets/ep/`.
+- `EPBottomNav` is the common Discover / Tickets / Notifications / Profile dock. Organizer/admin dashboards and event-level volunteer assignments are reached through Profile; the selected dock item remains Profile on those views.
+- Existing Riverpod providers, repositories and go_router routes remain the data/navigation layers. Transactional registration, check-in, approvals and cancellation live in PostgreSQL RPCs, not in mock UI data.
+- [SRS analysis](docs/ANALYSIS.md) and [requirements matrix](docs/RTM.md) distinguish code presence from verified behavior.
 
-## 1. Project overview
+## Prerequisites
 
-| Item | Detail |
-|---|---|
-| App name | EventPulse |
-| Purpose | Centralized event discovery, free registration, QR ticketing, online check-in, organizer reports, admin moderation |
-| Frontend | Flutter + Dart (null-safe, Material 3) |
-| State | Riverpod |
-| Navigation | go_router (auth + role guards) |
-| Backend | Supabase (Auth, PostgreSQL, Storage, Realtime, Edge Functions) |
-| Push | Firebase Cloud Messaging |
-| QR | qr_flutter (generate), mobile_scanner (scan) |
+- Flutter 3.24.5 (the CI version) with its bundled Dart SDK; Android Studio and/or Xcode for native builds.
+- A Supabase project for authentication, database, storage and realtime. An **anon/public key** is the only Supabase key supplied to Flutter.
+- Firebase project and native configuration for push, and a verified Resend sender for email if those features are required.
+- Deno 2 for the server-handler tests; PostgreSQL 15 for the isolated SQL fixture tests.
 
-### Main features
-
-- Attendee/organizer registration, login, password reset, profile editing
-- Event drafts → admin approval workflow (with rejection reasons + resubmit)
-- Search + category filtering of approved events
-- Free registration with server-enforced capacity and duplicate prevention
-- Unique QR ticket per registration (opaque code, no personal data)
-- Volunteer online ticket scanning with single-check-in guarantee
-- Additional-seat requests (2–3 seats) with admin approval
-- In-app notifications + FCM push + confirmation emails
-- Shareable event links, poster sharing, add-to-calendar
-- Attendance reports with the SRS formula (1 decimal, N/A when empty)
-- Optional attendee feedback, event reporting, admin user/category/
-  settings/audit management
-
----
-
-## 2. Requirements
-
-| Tool | Version |
-|---|---|
-| Flutter SDK | 3.22 or newer |
-| Dart | 3.3 or newer (bundled with Flutter) |
-| Android Studio / Xcode | Latest stable (for Android/iOS builds) |
-| Supabase account | Free tier is enough to start |
-| Firebase account | Free (only needed for push notifications) |
-
-Check your setup:
-
-```bash
-flutter --version
-flutter doctor
-```
-
----
-
-## 3. Installation
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/MrShabanDev/eventpulse.git
-cd eventpulse
-
-# 2. Generate the platform folders (android/, ios/) — required once,
-#    because they are produced by the Flutter SDK, not committed.
-flutter create --platforms=android,ios .
-
-# 3. Install dependencies
-flutter pub get
-
-# 4. Run (with your Supabase credentials — see Section 4)
-flutter run \
-  --dart-define=SUPABASE_URL=https://YOUR-PROJECT.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=YOUR-ANON-KEY
-```
-
-> Without the `--dart-define` flags the app still launches and shows a
-> **Setup Required** screen explaining what to do. Nothing crashes.
-
----
-
-## 4. Backend setup (Supabase)
-
-### Why Supabase?
-
-The SRS (§2.4, §3.1) mandates Supabase: PostgreSQL fits the relational
-model (users, events, registrations, tickets, check-ins), RLS enforces
-role/ownership rules server-side, and Edge Functions handle sensitive
-operations. Firebase is used **only** for push delivery (FCM), never as
-the database or auth system.
-
-### Step-by-step
-
-1. **Create a project** at [supabase.com](https://supabase.com) → New project.
-2. **Run the schema:** Dashboard → SQL Editor → New query → paste the whole
-   contents of `supabase/schema.sql` → Run.
-   This creates all tables, constraints, RPC functions, RLS policies, the
-   `posters` storage bucket, realtime publication and default settings.
-3. **Create your first admin:**
-   - Dashboard → Authentication → Users → Add user (email + password).
-   - SQL Editor → run:
-     ```sql
-     update public.profiles set role = 'admin'
-      where email = 'your-admin-email@example.com';
-     ```
-   Admins are **never** created through public registration (FR-ACC-03).
-4. **Copy your credentials:** Dashboard → Settings → API → copy the
-   **Project URL** and **anon public** key.
-5. **Run the app** with those values (Section 3, step 4).
-
-### Security rules (already in schema.sql)
-
-- Row Level Security is **deny-by-default** on every table.
-- Sensitive operations (registration, verification, approvals, cancel)
-  run as transactional RPCs with server-side authorization checks.
-- The **anon key** is safe in the mobile app. The **service-role key**
-  must NEVER be put in the app or in git — it belongs only in Edge
-  Function secrets.
-
-### Storage
-
-- Bucket `posters` (public) holds event poster images (JPG/PNG/WebP, ≤5 MB).
-- Unapproved-event posters should be served via signed URLs in production
-  (NFR-PRV-03) — the bucket policy in `schema.sql` is the starting point.
-
-### Edge Functions (email + push)
-
-```bash
-# Optional but recommended
-supabase functions deploy send-registration-email
-supabase functions deploy send-push-notification
-```
-
-Set secrets in Dashboard → Edge Functions → Secrets:
-
-| Secret | Purpose |
-|---|---|
-| `EMAIL_API_KEY`, `EMAIL_FROM` | Transactional email (OD-04 — pick a provider) |
-| `FCM_SERVICE_ACCOUNT_JSON` | Firebase service account for FCM sends |
-
-Email/push failures never roll back a completed registration (NFR-REL-04).
-
-### Firebase (push notifications)
-
-1. Create a Firebase project and add an Android app (`com.eventpulse.app`).
-2. Place `google-services.json` in `android/app/`.
-3. Run `flutterfire configure` (or add the file manually) — the app
-   initializes Firebase defensively, so push is optional for development.
-
-### Password reset deep link
-
-- In Supabase → Authentication → URL Configuration, add redirect URL:
-  `eventpulse://reset-password`
-- On Android, add this intent filter to `AndroidManifest.xml` inside
-  `<activity android:name=".MainActivity">`:
-  ```xml
-  <intent-filter android:autoVerify="false">
-    <action android:name="android.intent.action.VIEW" />
-    <category android:name="android.intent.category.DEFAULT" />
-    <category android:name="android.intent.category.BROWSABLE" />
-    <data android:scheme="eventpulse" android:host="reset-password" />
-  </intent-filter>
-  ```
-
-### Backups & recovery (NFR-REC)
-
-- Enable scheduled backups / point-in-time recovery in Supabase Dashboard
-  (plan-dependent). Test restoration before release (AC-25).
-- Poster files live in Storage — confirm whether your plan covers them or
-  add separate storage backups (NFR-REC-04).
-
----
-
-## 5. Project structure
-
-```
-lib/
-  main.dart                  App entry (Firebase + Supabase init, router)
-  core/
-    config/                  AppConfig (--dart-define credentials)
-    theme/                   Colors, text styles, dimensions, Material theme
-    utils/                   Validators, formatters, Result, extensions
-    services/                Connectivity, push, calendar, share, image
-  models/                    Domain models + enums (profiles, events, tickets…)
-  repositories/              Supabase data access (one per aggregate)
-  providers/                 Riverpod state (auth, data, UI)
-  routing/                   go_router routes + auth/role guards
-  widgets/
-    common/                  AppButton, AppTextField, EventCard, states,
-                             dialogs, CustomBottomNavigationBar (single!)
-  screens/
-    auth/                    Login, Register, Forgot/Reset password
-    attendee/                Home, details, register, tickets, feedback…
-    organizer/               My events, create/edit, manage, reports…
-    volunteer/               Assigned events, scanner
-    admin/                   Dashboard, review, users, categories…
-    common/                  Notifications, profile, settings, help…
-    shells/                  RoleShell (one bottom nav for all roles)
-supabase/
-  schema.sql                 Tables, RPCs, RLS, storage, realtime
-  seed.sql                   Admin promotion guide
-  functions/                 Email + push Edge Functions
-test/                        Unit + widget tests
-docs/                        Analysis, traceability matrix
-```
-
----
-
-## 6. Running the application
+An Android project scaffold is included. Its `com.eventpulse.app` application ID is a development placeholder: choose an ID you control and configure release signing before distributing the app. An iOS project is not included; if needed, generate and configure it separately with `flutter create --org com.example --platforms=ios .`.
 
 ```bash
 flutter pub get
 flutter run \
   --dart-define=SUPABASE_URL=https://YOUR-PROJECT.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=YOUR-ANON-KEY
+  --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
 ```
 
-**First-run checklist:**
+The `app_links` dependency is pinned to 6.3.3 for compatibility with the Flutter 3.24.5 Android Gradle integration; reassess it when upgrading Flutter. Use the final Android application ID in Firebase. With no Supabase defines, the app shows a setup-required screen; this is not a live demonstration of the product. The Gradle wrapper scripts and jar are generated by Flutter and intentionally ignored; release keystores and Firebase configuration must never be committed.
 
-1. Sign up as an **organizer** → create an event → submit for review.
-2. Promote a user to **admin** (Section 4) → approve the event.
-3. Sign up as an **attendee** → register → get your QR ticket.
-4. Assign a **volunteer** (organizer → Manage → Volunteers) → scan the QR.
-5. Check the **attendance report** (organizer) and **audit log** (admin).
+### Native configuration still required
 
----
+- Android manifest declares internet, camera and Android 13+ notification permissions, auth callback intent filters and the calendar-editor package query. The user still has to grant camera/notification permissions. Camera, auth links and calendar/share behavior need device testing.
+- For push, register the final application ID with Firebase and place its `google-services.json` in `android/app/` (ignored by Git). The Google Services Gradle plugin is applied only when that file exists. Configure release signing with a private keystore; the committed release configuration does not use debug signing.
+- iOS, if generated: add `NSCameraUsageDescription`, calendar and contacts usage descriptions for the calendar editor, register the `eventpulse` URL scheme, add the Firebase plist and configure push/APNs entitlements and capabilities. iOS is unverified.
+- In Supabase Auth URL configuration allow `eventpulse://auth/confirm` and `eventpulse://auth/reset-password`, and configure the confirmation/recovery email templates. The Android intent filter routes these links to Supabase's `app_links` handler. Test cold-start and resumed-app handling on a real device; an expired or invalid confirmation link must not be treated as success.
 
-## 7. Testing
+## Supabase setup
+
+1. For a **fresh, empty** Supabase application schema, run `supabase/schema.sql` once in the SQL Editor. Its final block already contains the current `20261208000000_security_and_signup.sql` hardening. Do not blindly apply that first migration again over the fresh schema; if using a migration runner, reconcile its migration history with the manually installed schema before any `db push`.
+2. For an **existing** database, back it up first; never run the fresh schema over its tables. If the original base schema exists but `20261208000000` has not been applied, review and apply `20261208000000_security_and_signup.sql`, then `20261208000001_upgrade_early_security.sql`. If an earlier revision of `20261208000000` is already recorded, apply **only the new `20261208000001` upgrade**; migration runners do not rerun edited versions. The new migration also safely reapplies over the current version in the isolated fixture. Test against a restored copy and reconcile migration history before touching production.
+
+   Before an upgrade, check for duplicate `event_reminder` notifications per user/event and invalid existing platform settings. The new migration stops with an explicit error instead of deleting or altering conflicting rows. Review and reconcile any conflicts deliberately, then retry. The poster change makes the bucket private and converts old public URLs to object paths: coordinate a client rollout because older clients using permanent public URLs can stop displaying posters. Existing Auth users without matching profiles need separate repair.
+3. Create the first admin through Supabase Auth, then promote that existing profile from a trusted SQL editor. Public signup can create only attendee/organizer roles; it cannot create admins.
+
+   ```sql
+   update public.profiles set role = 'admin'
+   where email = 'ADMIN_EMAIL_IN_YOUR_PROJECT';
+   ```
+
+4. Enable Realtime for `public.notifications` if it is not already in the publication; confirm RLS and Storage policies in the actual project. Private posters use short-lived signed URLs and are readable only when the event is visible to the caller.
+5. Copy the project URL and **public anon key** into Flutter's `--dart-define` values. **Never put the service-role key, Firebase service-account JSON, email key or webhook secret in Flutter, Git, or chat.**
+
+The SQL fixture tests exercise important policies and sequential RPC flows, but do not establish that a hosted project's grants, external security configuration, or simultaneous transactions are correct. A production security review and concurrency test are still required.
+
+### Email and push delivery
+
+The two Edge Functions accept only trusted server webhook requests. They look up the registration/notification by ID using the server-side service role; they do not accept arbitrary recipients or message text from the caller. They return errors on missing configuration/provider failures, log operational attempts in `delivery_attempts`, and never roll back a registration. Provider acceptance is not proof of final delivery.
+
+1. Deploy `send-registration-email` and `send-push-notification` with the Supabase CLI or Dashboard, including their `_shared` files.
+2. Set server-side secrets through the Supabase Dashboard or CLI secret manager:
+   - `EVENTPULSE_WEBHOOK_SECRET`: a strong random value of at least 32 characters, shared only with the trusted database webhook configuration.
+   - `EMAIL_API_KEY` and `EMAIL_FROM`: Resend API key and a verified sender.
+   - `FCM_SERVICE_ACCOUNT_JSON`: Firebase service-account JSON for the FCM HTTP v1 API. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are supplied by the Edge runtime.
+3. Configure trusted database webhooks on **INSERT** of `public.registrations` → email function and **INSERT** of `public.notifications` → push function. Each must send `x-eventpulse-webhook-secret` and the normal gateway authorization required by your Supabase project. The functions independently enforce the secret. Protect webhook configuration as a server secret. Webhooks are not created automatically by the SQL.
+4. Configure Firebase for the generated app IDs, grant notification permission on device, and test both background and foreground delivery. The app stores one FCM token per profile and updates it on token refresh. Notification preferences are persisted in the profile and checked by the handlers.
+
+The handlers have mocked unit tests, not live provider tests. Retry scheduling and concurrent webhook deduplication are not guaranteed; Resend receives an idempotency key, but FCM has no equivalent in this implementation. If an attempt cannot be recorded, the response reports `recorded: false`. Monitor failed/unsaved attempts and implement an operational retry strategy before release.
+
+### Event reminders
+
+`public.enqueue_event_reminders()` inserts at most one reminder per user/event and uses `reminder_hours_before`. It does not schedule itself. Enable Supabase `pg_cron` (or an equivalent trusted scheduler) and run it periodically as a database role allowed to execute the function. For example, after enabling `pg_cron` in the project:
+
+```sql
+select cron.schedule(
+  'eventpulse-reminders',
+  '*/15 * * * *',
+  $$select public.enqueue_event_reminders();$$
+);
+```
+
+Verify the cron job and the notification webhooks in the deployed project. Reminder delivery is not verified in this workspace.
+
+### Sharing and calendar
+
+Sharing uses real event details. An optional `PUBLIC_EVENT_LINK_BASE` compile-time define adds an HTTPS link, but **this repository does not deploy a public event page**. Configure the base only after deploying and verifying a page that displays approved event information. Without it, the app shares details rather than a broken link. Approved private posters can be downloaded into the native share sheet; calendar integration opens the device's event editor. Both native integrations require device testing.
+
+## Tests and CI
 
 ```bash
-flutter pub get
-dart format .
-flutter analyze
+flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test
+
+deno check supabase/functions/send-registration-email/index.ts \
+  supabase/functions/send-push-notification/index.ts
+deno test supabase/functions/webhook_test.ts
 ```
 
-Tests cover validators, models, the attendance-percentage formula
-(FR-RPT-04), and widget rendering (buttons, event card, bottom nav,
-empty state). Backend flows (registration, verification, approvals) are
-verified against a live Supabase project — see the checklist above.
+`.github/workflows/flutter-qa.yml` runs Flutter dependency resolution, Dart/Flutter analysis and tests, an Android debug build without private configuration, Deno handler tests, and PostgreSQL 15 fixture checks. The fixture creates minimal Auth/Storage stand-ins in an isolated database; it is **not** a hosted Supabase integration test. To run the fresh-schema fixture locally, use a new disposable PostgreSQL database with a superuser and execute `test/database/supabase_stub.sql`, `supabase/schema.sql`, `supabase/migrations/20261208000001_upgrade_early_security.sql`, and `test/database/security_test.sql` with `psql -v ON_ERROR_STOP=1`. The workflow also tests an early migration snapshot, representative legacy data, preflight rejection and repeated upgrade application in a second disposable database. Never point these fixtures at a real project.
 
----
+## Release blockers / known gaps
 
-## 8. Troubleshooting
+- The remaining batch 4–8 screen-specific layouts, variants and all 80 reference screens need visual comparison on devices; the design canvas explicitly identifies partial areas.
+- Test an installed Android app with onboarding, auth confirmation/recovery, role navigation, all forms, upload, calendar/share, QR scanning, camera denial, accessibility and offline/error states. An automated debug build, even when passing, does not verify these device flows. iOS is also unverified.
+- Deploy and test Supabase RLS/Storage/Realtime/Edge Functions, actual FCM and email, scheduler, retry behavior, database concurrency, performance, backups and restore.
+- A publicly hosted approved-event page/link and an in-app privileged create-admin flow are not supplied. First-admin provisioning currently requires trusted SQL.
+- Lists are bounded and some admin/list screens still need pagination and complete state/visual audits. A single FCM token per profile does not support multiple simultaneous devices.
+- Event draft retries reuse one ID while the form remains open, including a lost create response. The event row, poster upload and review submission are not a single transaction. After leaving or restarting the form, check **My events** for a draft before starting another one.
 
-| Problem | Fix |
+## Repository map
+
+| Path | Purpose |
 |---|---|
-| App shows "Setup Required" | Pass `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_ANON_KEY=...` |
-| `flutter run` fails: no `android/` folder | Run `flutter create --platforms=android,ios .` once |
-| Sign-in fails with "Invalid login credentials" | Confirm the user exists in Supabase → Authentication → Users |
-| "permission denied" on tables | RLS is on — make sure `schema.sql` ran fully; check the user's profile row exists |
-| Events list is empty | Events must be **approved** by an admin before appearing |
-| Scanner shows "No internet connection" | Verification is online-only in Release 1.0 (BR-11) |
-| Push notifications don't arrive | Add `google-services.json`, deploy the push Edge Function, check the profile's `fcm_token` |
-| Password reset email doesn't arrive | Check Supabase → Authentication → URL Configuration + email provider settings |
-
----
-
-## 9. Final integration checklist
-
-- [ ] `flutter create --platforms=android,ios .` run once
-- [ ] Supabase project created and `supabase/schema.sql` executed
-- [ ] Admin user created (Dashboard) and promoted via SQL
-- [ ] App run with `--dart-define` Supabase URL + anon key
-- [ ] `google-services.json` added (for push)
-- [ ] Edge Functions deployed + secrets set (email/push)
-- [ ] Password-reset redirect URL configured (`eventpulse://reset-password`)
-- [ ] Backups enabled and restoration tested
-- [ ] `flutter analyze` and `flutter test` pass
-
----
-
-## 10. Documentation
-
-- `docs/ANALYSIS.md` — resource analysis, design system, screen inventory
-- `docs/RTM.md` — requirement-by-requirement traceability matrix
-- `supabase/schema.sql` — full database design with comments
+| `lib/core/`, `lib/widgets/ep/` | Theme tokens, services and reusable design system |
+| `lib/screens/`, `lib/routing/` | Role workflows and navigation |
+| `android/` | Android scaffold, permissions and auth callback filters |
+| `lib/models/`, `lib/repositories/`, `lib/providers/` | Supabase-backed domain/data/state layers |
+| `supabase/schema.sql`, `supabase/migrations/` | Fresh schema and upgrade migration |
+| `supabase/functions/` | Authenticated webhook handlers and mocked tests |
+| `test/` | Flutter tests and isolated PostgreSQL fixture |
+| `docs/` | Design canvas, analysis, traceability, QA and implementation reports |

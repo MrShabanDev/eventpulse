@@ -7,14 +7,17 @@ import 'package:eventpulse/models/app_event.dart';
 import 'package:eventpulse/models/category.dart';
 import 'package:eventpulse/models/enums.dart';
 import 'package:eventpulse/models/ticket.dart';
+import 'package:eventpulse/models/seat_request.dart';
 import 'package:eventpulse/models/user_profile.dart';
 import 'package:eventpulse/providers/auth_provider.dart';
 import 'package:eventpulse/providers/data_providers.dart';
 import 'package:eventpulse/repositories/auth_repository.dart';
+import 'package:eventpulse/repositories/admin_repository.dart';
 import 'package:eventpulse/repositories/event_repository.dart';
 import 'package:eventpulse/repositories/registration_repository.dart';
 import 'package:eventpulse/routing/app_routes.dart';
 import 'package:eventpulse/screens/admin/event_review_screen.dart';
+import 'package:eventpulse/screens/admin/admin_seat_requests_screen.dart';
 import 'package:eventpulse/screens/attendee/registration_screen.dart';
 import 'package:eventpulse/screens/organizer/create_event_screen.dart';
 import 'package:eventpulse/widgets/common/app_button.dart';
@@ -64,6 +67,18 @@ class _PendingRegistrationRepository extends RegistrationRepository {
   int calls = 0;
   @override
   Future<Ticket> registerForEvent(String eventId) { calls++; return result.future; }
+}
+
+class _PendingSeatDecision extends AdminRepository {
+  final result = Completer<void>();
+  int calls = 0;
+  bool? approved;
+  @override
+  Future<void> decideSeatRequest({required String requestId, required bool approved}) {
+    calls++;
+    this.approved = approved;
+    return result.future;
+  }
 }
 
 Widget _registrationApp(_PendingConnectivity connectivity, _PendingRegistrationRepository repo, GoRouter router) {
@@ -181,6 +196,32 @@ void main() {
     connectivity.answer.complete(true);
     await tester.pump();
     expect(repo.calls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a pending seat decision blocks conflicting taps and survives disposal', (tester) async {
+    final repo = _PendingSeatDecision();
+    const request = SeatRequest(
+      id: 'seat', eventId: 'event', organizerId: 'user', quantity: 2,
+      reason: 'Additional seats needed', status: SeatRequestStatus.pending,
+      eventTitle: 'Test event',
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authProvider.overrideWith((ref) => _TestAuth()),
+        adminRepositoryProvider.overrideWithValue(repo),
+        pendingSeatRequestsProvider.overrideWith((ref) async => [request]),
+      ],
+      child: MaterialApp(theme: AppTheme.light, home: const AdminSeatRequestsScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AppButton, 'Approve'));
+    await tester.tap(find.widgetWithText(AppButton, 'Reject'));
+    expect(repo.calls, 1);
+    expect(repo.approved, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    repo.result.complete();
+    await tester.pump();
     expect(tester.takeException(), isNull);
   });
 

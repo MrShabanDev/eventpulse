@@ -69,6 +69,22 @@ void main() {
       expect(event.isFull, isTrue);
     });
 
+    test('serializes event instants with an explicit UTC offset', () {
+      final start = DateTime(2030, 1, 2, 10);
+      final end = DateTime(2030, 1, 2, 12);
+      final event = AppEvent(
+        id: 'e', organizerId: 'o', title: 'T', description: 'D',
+        categoryId: 'c', date: DateTime(2030, 1, 2),
+        startTime: start, endTime: end, venue: 'Hall', capacity: 10,
+        status: EventStatus.draft,
+      );
+      final json = event.toJson();
+      expect((json['start_time'] as String).endsWith('Z'), isTrue);
+      expect(DateTime.parse(json['start_time'] as String), start.toUtc());
+      expect(DateTime.parse(json['end_time'] as String), end.toUtc());
+      expect(json['event_date'], '2030-01-02');
+    });
+
     test('parses joined category and organizer names', () {
       final event = AppEvent.fromJson({
         'id': 'e2',

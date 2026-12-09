@@ -1,0 +1,31 @@
+# EventPulse — implementation status
+
+This report describes code in this branch, not an acceptance or production-readiness certificate. The [SRS analysis](ANALYSIS.md), [requirements matrix](RTM.md) and [QA report](QA_REPORT.md) contain additional details. The supplied boards in the [design canvas](DESIGN_CANVAS.html) are **reference images**, not screenshots of the running application.
+
+## Implemented code paths
+
+| Area | Current implementation | Important limits |
+|---|---|---|
+| Design foundation | Batch 1 palette, bundled DM Sans, typography, spacing and reusable `EP*` controls; a shared Discover / Tickets / Notifications / Profile dock. | Selected screens have been redesigned; all 80 reference states have **not** been visually compared on a device. |
+| Onboarding and account | Onboarding, role choice, sign-in/up, email confirmation/resend, recovery deep links, profile editing, preferences and deletion request. | Hosted Auth, actual deep links and deletion processing are unverified. The first admin is provisioned through trusted SQL, not an in-app create-admin flow. |
+| Attendee | Discovery, categories, event details, registration review, tickets, feedback, reporting, sharing, calendar and in-app notifications. | Native share/calendar, actual QR decoding, Realtime and configured-backend flows require testing. The public approved-event page and a standalone poster-to-gallery download are not supplied. |
+| Organizer | Event dashboard, three-step creation/edit, poster selection, management, attendance, volunteer assignment and seat requests. A form reuses its draft ID for retries after a lost create response or a later upload failure. | Row creation, Storage upload and submission are not one transaction. After leaving/restarting the form, check My events before creating another draft. Actual Storage and device picker behavior are unverified. |
+| Volunteer | Assigned-event list, camera scanner and online verification outcomes. | Camera permissions, lifecycle, real QR scans and concurrent check-ins need device/hosted testing. Offline check-in is intentionally not supported. |
+| Administrator | Dashboard, status-filtered event review, users, categories, seats, reports, settings and audit views. | The controls need hosted authorization/integration testing; some lists are bounded and need pagination. |
+| Backend | Supabase RLS and transactional RPCs, private posters, notification preferences, reminder queue and server-only email/push webhooks. | The SQL fixture is isolated and sequential. Live Auth, PostgREST, Storage, Realtime, delivery providers, cron and concurrent transactions are not verified. FCM does not have a concurrency-safe delivery deduplication guarantee here. |
+
+## Design reference map
+
+The [self-contained canvas](DESIGN_CANVAS.html) groups the eight supplied boards and points to their corresponding implementation areas. Batches 1–3 cover discovery/tickets and account entry; batch 4 covers account states and event creation; batch 5 covers organizer management; batch 6 covers scanning; batches 7–8 cover administration and global states. Existing shared controls do not by themselves prove screen-by-screen visual fidelity. The reference archive contains 80 screens/states; none is represented as a tested app screenshot in the canvas.
+
+## Data and upgrade safety
+
+`supabase/schema.sql` is for a fresh application schema. The versioned `20261208000001_upgrade_early_security.sql` is for installations that already recorded an earlier form of `20261208000000`; it includes preflight checks for conflicting reminders and invalid settings and does not silently remove data. The automated fixture tests one representative old migration snapshot, data preservation, preflight failures and repeat application, but this is not a test of every possible real deployment. Back up and rehearse upgrades against a restored copy. See [README](../README.md#supabase-setup).
+
+## Known release blockers
+
+1. Configure a real Supabase project and verify all role journeys, RLS, Auth redirects, Storage, Realtime, webhooks, provider delivery and scheduled reminders.
+2. Exercise the Android build on supported devices; test camera denial/lifecycle, real QR decoding, share/calendar, notifications and offline/error behavior. Test iOS separately if needed.
+3. Test simultaneous registrations, scans and delivery retries; perform a security review, performance testing, accessibility review and backup/restore drill.
+4. Complete screen/state-by-screen/state visual comparison with the 80 supplied references. Some layouts and variants still differ.
+5. Provide and verify the public event page, decide operational account-deletion handling and administrator provisioning, and implement pagination/multi-device notification support where required.

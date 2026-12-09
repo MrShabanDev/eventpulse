@@ -4,15 +4,10 @@
 
 | Resource | Status |
 |---|---|
-| SRS (Google Docs) | ✅ Read in full (9 sections, all requirements extracted below) |
-| UI design (Google Drive file) | ❌ Inaccessible from the build environment (HTTP 500 / no network route). **No design was copied or claimed.** |
+| SRS (Google Docs) | Read in nine fetched chunks; functionality takes precedence when design copy conflicts. |
+| UI design archive | Retrieved through the connected Drive app and inspected: eight boards, 80 screen images, motion references and widget/token specifications. Original large archive/extracts are ignored by Git; downscaled reference boards are in `docs/design-canvas/`. |
 
-Because the design file could not be opened, the visual identity was built
-from a professional event/ticketing design system (indigo + amber, Poppins/
-Inter, 4pt spacing grid, 16px card radius). All tokens live in
-`lib/core/theme/` so the theme can be matched to the reference design by
-editing **one file** (`app_colors.dart`) — no screen changes needed.
-Please share the design as PDF/PNG exports and the theme will be aligned.
+The [batch-wise canvas](DESIGN_CANVAS.html) maps each supplied board to code and explicitly identifies incomplete visual and integration verification. Reference board thumbnails are not screenshots of the app.
 
 ## SRS summary
 
@@ -27,21 +22,22 @@ Please share the design as PDF/PNG exports and the theme will be aligned.
   attendee registers → unique QR ticket → volunteer scans online →
   single check-in → organizer reports
 
-## Design system (inferred, centralized)
+## Design system (Batch 1 master)
 
 | Token | Value | Location |
 |---|---|---|
-| Primary | `#5B4BDB` indigo | `app_colors.dart` |
-| Primary dark / gradient | `#3D2FB8` → `#6D5DF6` | `app_colors.dart` |
-| Accent | `#F59E0B` amber | `app_colors.dart` |
-| Background / surface | `#F6F7FB` / white | `app_colors.dart` |
-| Headings / body | Poppins / Inter (Google Fonts) | `app_text_styles.dart` |
-| Card radius / button radius | 16 / 12 | `app_dimensions.dart` |
-| Button height / field height | 52 / 56 | `app_dimensions.dart` |
-| Bottom nav height | 72 (+ safe area) | `app_dimensions.dart` |
-| Spacing | 4pt grid (4/8/12/16/20/24/32) | `app_dimensions.dart` |
+| Abyss / Deep Teal / Teal | `#012F34` / `#024A4B` / `#067269` | `app_colors.dart` |
+| Emerald / Aqua / Mint / Pale Mint | `#06BD9B` / `#49E3C7` / `#7AF8C5` / `#9CFBDF` | `app_colors.dart` |
+| Background / surface | Mist `#F2FCFA` / White `#FFFFFF` | `app_colors.dart` |
+| Typeface | Bundled DM Sans (OFL) | `app_text_styles.dart`, `assets/fonts/` |
+| Buttons / fields / dock | 56 / 52 / 74 logical px; min touch 48 | `app_dimensions.dart` |
+| Spacing | 4pt grid; reusable EP* cards, controls and states | `lib/widgets/ep/` |
 
-## Screen inventory (31 screens)
+The shared tokens are available across all eight batches, but only selected screen layouts have been individually redesigned. No pixel-level comparison or device screenshot has been performed.
+
+## Screen inventory (core workflows)
+
+The supplied boards include 80 screens/states; this table groups the main executable workflows rather than asserting all visual variants are finished. Onboarding and welcome have since been added.
 
 | # | Screen | Role | SRS |
 |---|---|---|---|
@@ -85,5 +81,4 @@ Please share the design as PDF/PNG exports and the theme will be aligned.
 - **Data:** repository pattern over Supabase (`lib/repositories/`)
 - **Sensitive ops:** transactional Postgres RPCs (`supabase/schema.sql`) —
   registration, verification, approvals, cancellation
-- **Security:** RLS deny-by-default + server-side checks; anon key only in
-  client (service-role key stays in Edge Function secrets)
+- **Security:** RLS and server-side checks; anon key only in client. Policies and RPCs are exercised against isolated PostgreSQL stubs, but hosted Supabase and a production security review remain unverified.
