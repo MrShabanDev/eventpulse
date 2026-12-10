@@ -8,7 +8,6 @@ import '../../core/utils/extensions.dart';
 import '../../core/utils/result.dart';
 import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/data_providers.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_dialogs.dart';

@@ -26,7 +26,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _university = TextEditingController();
   final _department = TextEditingController();
   final _organization = TextEditingController();
-  bool _loaded = false;
   bool _saving = false;
 
   @override
@@ -39,7 +38,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _university.text = user.university ?? '';
       _department.text = user.department ?? '';
       _organization.text = user.organizationName ?? '';
-      _loaded = true;
     }
   }
 

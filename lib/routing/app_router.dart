@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../core/config/app_config.dart';
 import '../models/enums.dart';
 import '../screens/admin/admin_categories_screen.dart';
-import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/admin/admin_reports_screen.dart';
 import '../screens/admin/admin_seat_requests_screen.dart';
 import '../screens/admin/admin_settings_screen.dart';

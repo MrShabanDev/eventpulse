@@ -8,7 +8,6 @@ import '../../core/config/app_config.dart';
 import '../../core/services/calendar_service.dart';
 import '../../core/services/share_service.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/extensions.dart';
 import '../../core/utils/formatters.dart';
