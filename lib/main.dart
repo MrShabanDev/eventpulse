@@ -81,10 +81,10 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
           if (mounted && ref.read(authProvider).isAuthenticated) _router.go(AppRoutes.home);
         } else if (change.event == AuthChangeEvent.signedOut) {
           _passwordRecovery = false;
-          if (ref.read(authProvider).isAuthenticated) {
-            ref.read(authProvider.notifier).clearLocalSession();
-            _router.go(AppRoutes.login);
-          }
+          final wasAuthenticated = ref.read(authProvider).isAuthenticated;
+          // Also invalidate an in-flight restore/sign-in with no profile yet.
+          ref.read(authProvider.notifier).clearLocalSession();
+          if (wasAuthenticated) _router.go(AppRoutes.login);
         }
       });
     }

@@ -37,42 +37,72 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._repo) : super(const AuthState());
+  AuthNotifier(this._repo, {bool? configured})
+      : _configured = configured ?? AppConfig.isSupabaseConfigured,
+        super(const AuthState());
 
   final AuthRepository _repo;
+  final bool _configured;
+  int _sessionGeneration = 0;
+  int _restoreGeneration = 0;
+
+  bool _current(int generation) => mounted && generation == _sessionGeneration;
+
+  Future<void> _rejectInactiveAccount() async {
+    state = const AuthState(error: 'This account is not active. Contact support.');
+    try {
+      await _repo.signOut();
+    } catch (_) {
+      // The profile remains blocked locally; server-side RLS also checks status.
+    }
+  }
 
   Future<void> restoreSession() async {
-    if (!AppConfig.isSupabaseConfigured) return;
+    if (!_configured) return;
+    final generation = _sessionGeneration;
+    final restore = ++_restoreGeneration;
+    final initialProfile = state.profile;
     state = state.copyWith(isLoading: true);
     try {
       final profile = await _repo.currentProfile();
-      if (profile != null && profile.status != AccountStatus.active) {
-        await _repo.signOut();
-        state = state.copyWith(clearProfile: true, isLoading: false);
+      if (!_current(generation) || restore != _restoreGeneration) return;
+      // A sign-in or profile edit may have completed while restoration waited.
+      if (state.profile != initialProfile) {
+        state = state.copyWith(isLoading: false);
         return;
       }
-      state = state.copyWith(profile: profile, isLoading: false);
+      if (profile != null && profile.status != AccountStatus.active) {
+        await _rejectInactiveAccount();
+        return;
+      }
+      state = state.copyWith(
+        profile: profile,
+        clearProfile: profile == null,
+        isLoading: false,
+      );
     } catch (_) {
-      state = state.copyWith(isLoading: false);
+      if (_current(generation) && restore == _restoreGeneration) {
+        state = state.copyWith(isLoading: false);
+      }
     }
   }
 
   Future<bool> signIn(String email, String password) async {
+    final generation = ++_sessionGeneration;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final profile = await _repo.signIn(email: email, password: password);
+      if (!_current(generation)) return false;
       if (profile.status != AccountStatus.active) {
-        await _repo.signOut();
-        state = state.copyWith(
-          isLoading: false,
-          error: 'This account is not active. Contact support.',
-        );
+        await _rejectInactiveAccount();
         return false;
       }
       state = state.copyWith(profile: profile, isLoading: false);
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (_current(generation)) {
+        state = state.copyWith(isLoading: false, error: e.toString());
+      }
       return false;
     }
   }
@@ -87,6 +117,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? department,
     String? organizationName,
   }) async {
+    final generation = ++_sessionGeneration;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final profile = await _repo.signUp(
@@ -99,19 +130,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
         department: department,
         organizationName: organizationName,
       );
+      if (!_current(generation)) return SignUpResult.failed;
       if (profile == null) {
         state = state.copyWith(clearProfile: true, isLoading: false);
         return SignUpResult.emailConfirmationRequired;
       }
+      if (profile.status != AccountStatus.active) {
+        await _rejectInactiveAccount();
+        return SignUpResult.failed;
+      }
       state = state.copyWith(profile: profile, isLoading: false);
       return SignUpResult.signedIn;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (_current(generation)) {
+        state = state.copyWith(isLoading: false, error: e.toString());
+      }
       return SignUpResult.failed;
     }
   }
 
   Future<void> signOut() async {
+    final generation = ++_sessionGeneration;
     final user = state.profile;
     if (user != null) {
       try {
@@ -120,21 +159,29 @@ class AuthNotifier extends StateNotifier<AuthState> {
         // A token cleanup failure must not trap the user in a session.
       }
     }
+    if (!_current(generation)) return;
     await _repo.signOut();
-    state = const AuthState();
+    if (_current(generation)) state = const AuthState();
   }
 
   Future<void> refreshProfile() async {
     final profile = state.profile;
     if (profile == null) return;
+    final generation = _sessionGeneration;
     final updated = await _repo.fetchProfile(profile.id);
+    if (!_current(generation) || state.profile != profile) return;
     state = state.copyWith(profile: updated);
   }
 
-  /// Clears client-side state when Supabase expires or revokes a session.
-  void clearLocalSession() => state = const AuthState();
+  /// Invalidates in-flight work when Supabase expires or revokes a session,
+  /// even if no profile had finished loading yet.
+  void clearLocalSession() {
+    _sessionGeneration++;
+    state = AuthState(error: state.profile == null ? state.error : null);
+  }
 
   void updateLocalProfile(UserProfile profile) {
+    if (state.profile?.id != profile.id) _sessionGeneration++;
     state = state.copyWith(profile: profile);
   }
 }
