@@ -27,19 +27,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _marking = false;
   final Set<String> _opening = {};
 
-  bool _sameSession(String userId) =>
-      mounted && ref.read(currentUserProvider)?.id == userId;
-
   Future<void> _markAll() async {
     final userId = ref.read(currentUserProvider)?.id;
     if (userId == null || _marking) return;
     setState(() => _marking = true);
     try {
       await ref.read(notificationRepositoryProvider).markAllRead(userId);
-      if (!_sameSession(userId)) return;
+      if (!mounted) return;
+      if (ref.read(currentUserProvider)?.id != userId) return;
       ref.invalidate(notificationsProvider);
     } catch (e) {
-      if (_sameSession(userId)) context.showError(ErrorMessages.friendly(e));
+      if (!mounted) return;
+      if (ref.read(currentUserProvider)?.id != userId) return;
+      context.showError(ErrorMessages.friendly(e));
     } finally {
       if (mounted) setState(() => _marking = false);
     }
@@ -52,14 +52,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     try {
       if (!notification.isRead) {
         await ref.read(notificationRepositoryProvider).markRead(notification.id);
-        if (!_sameSession(userId)) return;
+        if (!mounted) return;
+        if (ref.read(currentUserProvider)?.id != userId) return;
         ref.invalidate(notificationsProvider);
       }
-      if (_sameSession(userId) && notification.relatedEventId != null) {
+      if (!mounted) return;
+      if (ref.read(currentUserProvider)?.id != userId) return;
+      if (notification.relatedEventId != null) {
         context.push(AppRoutes.eventDetailsPath(notification.relatedEventId!));
       }
     } catch (e) {
-      if (_sameSession(userId)) context.showError(ErrorMessages.friendly(e));
+      if (!mounted) return;
+      if (ref.read(currentUserProvider)?.id != userId) return;
+      context.showError(ErrorMessages.friendly(e));
     } finally {
       if (mounted) setState(() => _opening.remove(notification.id));
     }

@@ -76,9 +76,19 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
         if (change.event == AuthChangeEvent.passwordRecovery) {
           _passwordRecovery = true;
           _router.go(AppRoutes.resetPassword);
-        } else if (change.event == AuthChangeEvent.signedIn && !_passwordRecovery && !ref.read(authProvider).isAuthenticated) {
-          await ref.read(authProvider.notifier).restoreSession();
-          if (mounted && ref.read(authProvider).isAuthenticated) _router.go(AppRoutes.home);
+        } else if (change.event == AuthChangeEvent.signedIn && !_passwordRecovery) {
+          final currentId = ref.read(currentUserProvider)?.id;
+          final incomingId = change.session?.user.id;
+          if (currentId == null || (incomingId != null && incomingId != currentId)) {
+            if (currentId != null) {
+              // A deep link can replace the Supabase user without visiting the
+              // sign-out screen. Hide the old profile before loading the new one.
+              ref.read(authProvider.notifier).clearLocalSession();
+              _router.go(AppRoutes.login);
+            }
+            await ref.read(authProvider.notifier).restoreSession();
+            if (mounted && ref.read(authProvider).isAuthenticated) _router.go(AppRoutes.home);
+          }
         } else if (change.event == AuthChangeEvent.signedOut) {
           _passwordRecovery = false;
           final wasAuthenticated = ref.read(authProvider).isAuthenticated;
