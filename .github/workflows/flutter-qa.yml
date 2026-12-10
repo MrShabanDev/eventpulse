@@ -124,6 +124,11 @@ jobs:
             exit 1
           }
 
+      - name: Test overlapping PostgreSQL transactions
+        run: |
+          python3 -m pip install --user 'psycopg[binary]==3.2.6'
+          python3 test/database/concurrency_test.py
+
       - name: Test an early migration upgrade with preserved legacy data
         shell: bash
         run: |

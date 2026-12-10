@@ -23,4 +23,16 @@ void main() {
       '2 Jan 2030 · 11:30 PM – 3 Jan 2030 · 01:00 AM',
     );
   });
+
+  test('notification times use local calendar days and show future dates explicitly', () {
+    final now = DateTime(2030, 3, 11, 12);
+    expect(Formatters.notificationTime(null, now: now), '—');
+    expect(Formatters.notificationTime(now.subtract(const Duration(seconds: 30)), now: now), 'Just now');
+    expect(Formatters.notificationTime(now.subtract(const Duration(minutes: 10)), now: now), '10 min ago');
+    expect(Formatters.notificationTime(now.subtract(const Duration(hours: 1)), now: now), '1 hour ago');
+    expect(Formatters.notificationTime(DateTime(2030, 3, 10, 23, 59), now: now), 'Yesterday');
+    expect(Formatters.notificationTime(DateTime(2030, 3, 9), now: now), '9 Mar');
+    expect(Formatters.notificationTime(DateTime(2029, 12, 31), now: now), '31 Dec 2029');
+    expect(Formatters.notificationTime(DateTime(2030, 3, 11, 13), now: now), '11 Mar 2030, 01:00 PM');
+  });
 }

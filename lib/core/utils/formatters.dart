@@ -9,6 +9,7 @@ class Formatters {
   static final DateFormat _time = DateFormat('hh:mm a');
   static final DateFormat _dateTime = DateFormat('d MMM yyyy, hh:mm a');
   static final DateFormat _relative = DateFormat('d MMM, hh:mm a');
+  static final DateFormat _dayMonth = DateFormat('d MMM');
   static final DateFormat _monthShort = DateFormat('MMM');
   static final DateFormat _weekdayShort = DateFormat('EEE');
 
@@ -26,6 +27,31 @@ class Formatters {
 
   static String relative(DateTime? value) =>
       value == null ? '—' : _relative.format(value.toLocal());
+
+  /// Notification timestamps use local calendar days rather than assuming that
+  /// every day is exactly 24 hours (which is false across DST transitions).
+  static String notificationTime(DateTime? value, {DateTime? now}) {
+    if (value == null) return '—';
+    final local = value.toLocal();
+    final current = (now ?? DateTime.now()).toLocal();
+    final elapsed = current.difference(local);
+    if (elapsed.isNegative) return dateTime(local);
+    final today = DateTime(current.year, current.month, current.day);
+    final day = DateTime(local.year, local.month, local.day);
+    if (day == today) {
+      if (elapsed.inMinutes < 1) return 'Just now';
+      if (elapsed.inHours < 1) {
+        final minutes = elapsed.inMinutes;
+        return '$minutes min ago';
+      }
+      final hours = elapsed.inHours;
+      return '$hours ${hours == 1 ? 'hour' : 'hours'} ago';
+    }
+    if (day == DateTime(current.year, current.month, current.day - 1)) {
+      return 'Yesterday';
+    }
+    return current.year == local.year ? _dayMonth.format(local) : _dateShort.format(local);
+  }
 
   static String monthShort(DateTime value) => _monthShort.format(value);
 

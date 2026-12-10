@@ -25,32 +25,43 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   int _segment = 0;
   bool _marking = false;
+  final Set<String> _opening = {};
+
+  bool _sameSession(String userId) =>
+      mounted && ref.read(currentUserProvider)?.id == userId;
 
   Future<void> _markAll() async {
-    final user = ref.read(currentUserProvider);
-    if (user == null || _marking) return;
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId == null || _marking) return;
     setState(() => _marking = true);
     try {
-      await ref.read(notificationRepositoryProvider).markAllRead(user.id);
+      await ref.read(notificationRepositoryProvider).markAllRead(userId);
+      if (!_sameSession(userId)) return;
       ref.invalidate(notificationsProvider);
     } catch (e) {
-      if (mounted) context.showError(ErrorMessages.friendly(e));
+      if (_sameSession(userId)) context.showError(ErrorMessages.friendly(e));
     } finally {
       if (mounted) setState(() => _marking = false);
     }
   }
 
   Future<void> _open(AppNotification notification) async {
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId == null || notification.userId != userId || _opening.contains(notification.id)) return;
+    setState(() => _opening.add(notification.id));
     try {
       if (!notification.isRead) {
         await ref.read(notificationRepositoryProvider).markRead(notification.id);
+        if (!_sameSession(userId)) return;
         ref.invalidate(notificationsProvider);
       }
-      if (mounted && notification.relatedEventId != null) {
+      if (_sameSession(userId) && notification.relatedEventId != null) {
         context.push(AppRoutes.eventDetailsPath(notification.relatedEventId!));
       }
     } catch (e) {
-      if (mounted) context.showError(ErrorMessages.friendly(e));
+      if (_sameSession(userId)) context.showError(ErrorMessages.friendly(e));
+    } finally {
+      if (mounted) setState(() => _opening.remove(notification.id));
     }
   }
 
@@ -69,6 +80,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               data: (all) {
                 final unread = all.where((n) => !n.isRead).length;
                 final visible = _segment == 0 ? all : all.where((n) => !n.isRead).toList();
+                final now = DateTime.now();
+                bool isToday(AppNotification n) => n.createdAt != null &&
+                    DateUtils.isSameDay(n.createdAt!.toLocal(), now);
+                final today = visible.where(isToday).toList();
+                final earlier = visible.where((n) => !isToday(n)).toList();
                 return RefreshIndicator(
                   onRefresh: () async {
                     ref.invalidate(notificationsProvider);
@@ -102,36 +118,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   context.go(AppRoutes.home);
                                 },
                         )
-                      else
-                        for (final notification in visible) ...[
-                          EPCard(
-                            onTap: () => _open(notification),
-                            padding: const EdgeInsets.all(12),
-                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Container(
-                                width: 44, height: 44,
-                                decoration: BoxDecoration(
-                                  color: notification.isRead ? AppColors.surfaceMuted : AppColors.mint,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(_icon(notification.type), color: AppColors.deepTeal, size: 21),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(notification.title, style: AppTextStyles.title),
-                                const SizedBox(height: 3),
-                                Text(notification.body, style: AppTextStyles.bodyMedium),
-                                const SizedBox(height: 4),
-                                Text(Formatters.relative(notification.createdAt), style: AppTextStyles.caption),
-                              ])),
-                              if (!notification.isRead) ...[
-                                const SizedBox(width: 8),
-                                const Padding(padding: EdgeInsets.only(top: 4), child: CircleAvatar(radius: 4, backgroundColor: AppColors.emerald)),
-                              ],
-                            ]),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
+                      else ...[
+                        if (today.isNotEmpty) ..._section('TODAY', today, now),
+                        if (earlier.isNotEmpty) ..._section('EARLIER', earlier, now),
+                      ],
                     ],
                   ),
                 );
@@ -142,6 +132,66 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       ),
     );
   }
+
+  List<Widget> _section(String title, List<AppNotification> rows, DateTime now) => [
+    Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Text(title, style: AppTextStyles.label.copyWith(letterSpacing: 1.2)),
+    ),
+    for (final notification in rows) ...[
+      Stack(children: [
+        EPCard(
+          onTap: _opening.contains(notification.id) ? null : () => _open(notification),
+          padding: const EdgeInsets.all(12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: notification.type == NotificationType.eventCancelled
+                    ? AppColors.deepTeal
+                    : notification.isRead ? AppColors.surfaceMuted : AppColors.mint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                _icon(notification.type),
+                color: notification.type == NotificationType.eventCancelled
+                    ? AppColors.white : AppColors.deepTeal,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(notification.title, style: AppTextStyles.title),
+              const SizedBox(height: 3),
+              Text(notification.body, style: AppTextStyles.bodyMedium),
+              const SizedBox(height: 4),
+              Text(Formatters.notificationTime(notification.createdAt, now: now), style: AppTextStyles.caption),
+            ])),
+            if (!notification.isRead) ...[
+              const SizedBox(width: 8),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: CircleAvatar(radius: 4, backgroundColor: AppColors.emerald),
+              ),
+            ],
+          ]),
+        ),
+        if (!notification.isRead)
+          Positioned(
+            top: 12, bottom: 12, left: 0,
+            child: IgnorePointer(child: Container(
+              width: 4,
+              decoration: const BoxDecoration(
+                color: AppColors.teal,
+                borderRadius: BorderRadius.horizontal(right: Radius.circular(4)),
+              ),
+            )),
+          ),
+      ]),
+      const SizedBox(height: 10),
+    ],
+  ];
 
   IconData _icon(NotificationType type) => switch (type) {
     NotificationType.registrationConfirmed => Icons.check_rounded,
