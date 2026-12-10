@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:eventpulse/core/theme/app_theme.dart';
 import 'package:eventpulse/models/enums.dart';
 import 'package:eventpulse/models/user_profile.dart';
 import 'package:eventpulse/providers/auth_provider.dart';
 import 'package:eventpulse/repositories/auth_repository.dart';
+import 'package:eventpulse/screens/auth/login_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +21,7 @@ class _AuthRepository extends AuthRepository {
   final refresh = Completer<UserProfile>();
   final clearToken = Completer<void>();
   int signOutCalls = 0;
+  int signInCalls = 0;
   void Function()? onSignOut;
 
   @override
@@ -28,7 +32,10 @@ class _AuthRepository extends AuthRepository {
   }
 
   @override
-  Future<UserProfile> signIn({required String email, required String password}) => login.future;
+  Future<UserProfile> signIn({required String email, required String password}) {
+    signInCalls++;
+    return login.future;
+  }
 
   @override
   Future<UserProfile> fetchProfile(String userId) => refresh.future;
@@ -48,6 +55,27 @@ ProviderContainer _container(_AuthRepository repo) => ProviderContainer(override
 ]);
 
 void main() {
+  testWidgets('password submit callback cannot start two sign-ins while pending', (tester) async {
+    final repo = _AuthRepository();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [authRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(theme: AppTheme.light, home: const LoginScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'u1@example.test');
+    await tester.enterText(find.byType(TextFormField).at(1), 'password1');
+    final password = tester.widget<TextField>(find.byType(TextField).last);
+    expect(password.onSubmitted, isNotNull);
+    password.onSubmitted!('password1');
+    password.onSubmitted!('password1');
+    await tester.pump();
+    expect(repo.signInCalls, 1);
+    await tester.pumpWidget(const SizedBox());
+    repo.login.complete(_user);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   test('a signed-out event invalidates an unfinished restore', () async {
     final repo = _AuthRepository();
     final container = _container(repo);
