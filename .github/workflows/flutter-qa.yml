@@ -125,9 +125,20 @@ jobs:
           }
 
       - name: Test overlapping PostgreSQL transactions
+        shell: bash
         run: |
-          python3 -m pip install --user 'psycopg[binary]==3.2.6'
-          python3 test/database/concurrency_test.py
+          set +e
+          {
+            python3 -m pip install --user 'psycopg[binary]==3.2.6' &&
+            python3 test/database/concurrency_test.py
+          } 2>&1 | tee /tmp/concurrency-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 30 /tmp/concurrency-test.log | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$status"
 
       - name: Test an early migration upgrade with preserved legacy data
         shell: bash
