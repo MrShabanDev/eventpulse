@@ -91,7 +91,7 @@ Sharing uses real event details. An optional `PUBLIC_EVENT_LINK_BASE` compile-ti
 ## Tests and CI
 
 ```bash
-flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter analyze --no-fatal-infos
 flutter test
 
 deno check supabase/functions/send-registration-email/index.ts \

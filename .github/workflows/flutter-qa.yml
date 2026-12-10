@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          dart analyze --no-fatal-warnings --format=machine > /tmp/analysis.log 2>&1
+          dart analyze --format=machine > /tmp/analysis.log 2>&1
           status=$?
           cat /tmp/analysis.log
           python3 - <<'PY'
@@ -45,12 +45,13 @@ jobs:
           rows = Path('/tmp/analysis.log').read_text(errors='replace').splitlines()
           for row in rows:
               parts = row.split('|', 7)
-              if len(parts) != 8 or parts[0] != 'ERROR':
+              if len(parts) != 8 or parts[0] not in ('ERROR', 'WARNING'):
                   continue
-              _, _, code, filename, line, column, _, message = parts
+              severity, _, code, filename, line, column, _, message = parts
               filename = os.path.relpath(filename, os.environ['GITHUB_WORKSPACE'])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print(f'::error file={filename},line={line},col={column}::{code}: {message}')
+              level = 'error' if severity == 'ERROR' else 'warning'
+              print(f'::{level} file={filename},line={line},col={column}::{code}: {message}')
               count += 1
               if count == 50:
                   break
@@ -60,7 +61,7 @@ jobs:
           PY
           exit "$status"
       - name: Flutter analysis
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze --no-fatal-infos
       - name: Test date formatting in a non-UTC timezone
         run: TZ=America/Los_Angeles flutter test --no-pub test/formatters_test.dart
       - name: Run Flutter tests
