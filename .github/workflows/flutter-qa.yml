@@ -129,7 +129,7 @@ jobs:
         run: |
           set +e
           {
-            python3 -m pip install --user 'psycopg[binary]==3.2.6' &&
+            python3 -m pip install --user 'psycopg[binary]==3.2.10' &&
             python3 test/database/concurrency_test.py
           } 2>&1 | tee /tmp/concurrency-test.log
           status=${PIPESTATUS[0]}
