@@ -29,7 +29,8 @@ extension AccountStatusX on AccountStatus {
   static AccountStatus fromValue(String? value) {
     return AccountStatus.values.firstWhere(
       (s) => s.value == value || s.name == value,
-      orElse: () => AccountStatus.active,
+      // Unknown or missing account states must not be treated as active.
+      orElse: () => throw const FormatException('Unrecognized account status'),
     );
   }
 }
@@ -75,7 +76,8 @@ extension TicketStatusX on TicketStatus {
   static TicketStatus fromValue(String? value) {
     return TicketStatus.values.firstWhere(
       (s) => s.name == value,
-      orElse: () => TicketStatus.valid,
+      // Do not turn an unknown or missing server status into a valid ticket.
+      orElse: () => throw const FormatException('Unrecognized ticket status'),
     );
   }
 }
@@ -157,6 +159,7 @@ extension VerificationOutcomeX on VerificationOutcome {
     VerificationOutcome.notAssigned => 'You are not assigned to this event.',
     VerificationOutcome.offline =>
       'No internet connection. The operation has not been completed.',
-    VerificationOutcome.unknown => 'Verification failed. Please retry.',
+    VerificationOutcome.unknown =>
+      'The check-in could not be confirmed. Check the attendance record before trying again.',
   };
 }

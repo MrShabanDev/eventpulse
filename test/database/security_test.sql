@@ -21,6 +21,33 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $$ begin
   begin
+    update public.profiles set fcm_token = 'synthetic-shared-token-123456789' where id = auth.uid();
+    raise exception 'direct push token update succeeded';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.bind_push_token('00000000-0000-0000-0000-000000000003', 'synthetic-shared-token-123456789');
+    raise exception 'push token bound to another account';
+  exception when raise_exception then
+    if sqlerrm = 'push token bound to another account' then raise; end if;
+  end;
+  perform public.bind_push_token(auth.uid(), 'synthetic-shared-token-123456789');
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+select public.bind_push_token(auth.uid(), 'synthetic-shared-token-123456789');
+reset role;
+do $$ begin
+  if (select fcm_token from public.profiles where id = '00000000-0000-0000-0000-000000000002') is not null
+     or (select fcm_token from public.profiles where id = '00000000-0000-0000-0000-000000000003')
+        <> 'synthetic-shared-token-123456789' then
+    raise exception 'push token transfer did not remove the previous owner';
+  end if;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+select public.clear_push_token(auth.uid());
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$ begin
+  begin
     update public.profiles set role = 'admin' where id = auth.uid();
     raise exception 'self-promotion succeeded';
   exception when insufficient_privilege then null; end;
@@ -133,6 +160,15 @@ do $$ begin
   end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $$ begin
+  begin
+    delete from public.events where id = '10000000-0000-0000-0000-000000000001';
+    raise exception 'administrator deleted an event directly';
+  exception when insufficient_privilege then null; end;
+  if (select count(*) from public.tickets where event_id = '10000000-0000-0000-0000-000000000001') <> 1 then
+    raise exception 'direct deletion damaged ticket history';
+  end if;
+end $$;
 select public.decide_seat_request('20000000-0000-0000-0000-000000000001',true);
 do $$ begin
   begin
@@ -189,9 +225,17 @@ do $$ begin
     raise exception 'organizer report does not reflect check-in';
   end if;
 end $$;
--- A suspended account's previously issued JWT cannot read protected events.
+-- A suspended account's previously issued JWT cannot read protected events,
+-- and its old push token is removed before any later reactivation.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.bind_push_token(auth.uid(), 'synthetic-suspension-token-123456789');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 select public.set_account_status('00000000-0000-0000-0000-000000000002','suspended');
+do $$ begin
+  if (select fcm_token from public.profiles where id = '00000000-0000-0000-0000-000000000002') is not null then
+    raise exception 'suspension retained the old push token';
+  end if;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $$ begin
   if (select count(*) from public.events) <> 0 then raise exception 'suspended user can read events'; end if;
@@ -219,9 +263,19 @@ do $$ begin
     perform public.cancel_event('10000000-0000-0000-0000-000000000001');
     raise exception 'anonymous cancellation succeeded';
   exception when insufficient_privilege then null; end;
+  begin
+    perform public.bind_push_token('00000000-0000-0000-0000-000000000002', 'synthetic-anonymous-token-123456789');
+    raise exception 'anonymous token binding succeeded';
+  exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 do $$ begin
   if (select public from storage.buckets where id = 'posters') then raise exception 'poster bucket is public'; end if;
+  if has_column_privilege('authenticated', 'public.profiles', 'fcm_token', 'UPDATE') then
+    raise exception 'direct token update privilege remains';
+  end if;
+  if has_table_privilege('authenticated', 'public.events', 'DELETE') then
+    raise exception 'direct event deletion privilege remains';
+  end if;
 end $$;
 select 'database fixture checks passed' as result;

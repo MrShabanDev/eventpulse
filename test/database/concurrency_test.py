@@ -27,20 +27,22 @@ def check(condition, message):
         raise AssertionError(message)
 
 
-def session(user_id, name):
+def session(user_id, name, role='authenticated'):
+    check(role in ('authenticated', 'service_role'), 'Unexpected fixture role')
     db = psycopg.connect(application_name=name)
     # Bound all waits; a broken lock or test must fail instead of hanging CI.
     db.execute("set local statement_timeout = '15s'")
     db.execute("set local lock_timeout = '10s'")
-    db.execute('set local role authenticated')
+    db.execute('set local role ' + role)
     db.execute("select set_config('request.jwt.claim.sub', %s, true)", (user_id,))
     return db
 
 
-def overlap(observer, name, user_a, query_a, params_a, user_b, query_b, params_b):
+def overlap(observer, name, user_a, query_a, params_a, user_b, query_b, params_b,
+            role_a='authenticated', role_b='authenticated'):
     """Hold A's uncommitted changes, observe B blocked on a DB lock, then commit A."""
-    a = session(user_a, 'ep-race-a-' + name)
-    b = session(user_b, 'ep-race-b-' + name)
+    a = session(user_a, 'ep-race-a-' + name, role_a)
+    b = session(user_b, 'ep-race-b-' + name, role_b)
     result = {}
     worker = None
     try:
@@ -195,6 +197,39 @@ def main():
         check(db.execute("select count(*) from public.notifications where related_event_id = %s and type = 'event_cancelled'",
                          (REGISTER_FIRST_EVENT,)).fetchone()[0] == 1, 'Expected one cancellation notice')
         print('PASS registration before cancellation: ticket invalidated')
+
+        # Both requests claim the same synthetic device concurrently. The
+        # second must wait even if no profile owned the token before the first.
+        token = 'synthetic-concurrent-device-token-123456789'
+        bind = 'select public.bind_push_token(%s, %s)'
+        _, second = overlap(db, 'push-token', ATTENDEE, bind, (ATTENDEE, token),
+                            SECOND_ATTENDEE, bind, (SECOND_ATTENDEE, token))
+        expect_value(second)
+        owners = db.execute('select id from public.profiles where fcm_token = %s', (token,)).fetchall()
+        check([str(row[0]) for row in owners] == [SECOND_ATTENDEE],
+              f'Concurrent push token claims left an incorrect owner count: {len(owners)}')
+        print('PASS concurrent push token claims: only the last claimant owns the token')
+
+        source = '50000000-0000-0000-0000-000000000001'
+        claim_a = '50000000-0000-0000-0000-000000000002'
+        claim_b = '50000000-0000-0000-0000-000000000003'
+        claim = 'select public.claim_delivery(%s, %s, %s)'
+        first, second = overlap(db, 'delivery-claim', ADMIN, claim, ('push', source, claim_a),
+                                ADMIN, claim, ('push', source, claim_b),
+                                role_a='service_role', role_b='service_role')
+        check(first == 'claimed' and expect_value(second) == 'busy',
+              f'Concurrent webhook claims were not serialized: {first}, {second}')
+        with session(ADMIN, 'ep-delivery-complete', role='service_role') as service:
+            finish = 'select public.finish_delivery(%s, %s, %s, %s, %s, %s)'
+            check(service.execute(finish, ('push', source, claim_b, 'sent', None, 200)).fetchone()[0] is False,
+                  'Another worker could finish a claim it did not own')
+            check(service.execute(finish, ('push', source, claim_a, 'sent', None, 200)).fetchone()[0] is True,
+                  'The claim owner could not record the accepted delivery')
+            check(service.execute(claim, ('push', source, claim_b)).fetchone()[0] == 'sent',
+                  'A completed delivery could be claimed again')
+        check(db.execute("select count(*) from public.delivery_attempts where channel = 'push' and source_id = %s and outcome = 'sent'", (source,)).fetchone()[0] == 1,
+              'Expected exactly one recorded accepted delivery')
+        print('PASS concurrent webhook claims: one owner, one recorded acceptance')
 
 
 if __name__ == '__main__':

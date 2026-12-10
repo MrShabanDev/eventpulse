@@ -51,33 +51,52 @@ export async function selectRows(deps: Dependencies, table: string, query: Recor
   const { url, key } = supabase(deps);
   const endpoint = new URL(`/rest/v1/${table}`, url);
   for (const [name, value] of Object.entries(query)) endpoint.searchParams.set(name, value);
-  const response = await deps.fetch(endpoint, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  const response = await deps.fetch(endpoint, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!response.ok) throw new DeliveryError('backend_request_failed', 502, response.status);
   const rows = await response.json();
   if (!Array.isArray(rows)) throw new DeliveryError('invalid_backend_response', 502);
   return rows;
 }
 
-export async function wasSent(deps: Dependencies, channel: Channel, id: string): Promise<boolean> {
-  const rows = await selectRows(deps, 'delivery_attempts', {
-    select: 'id', channel: `eq.${channel}`, source_id: `eq.${id}`, outcome: 'eq.sent', limit: '1',
+async function deliveryRpc(deps: Dependencies, name: string, params: Record<string, unknown>): Promise<unknown> {
+  const { url, key } = supabase(deps);
+  const response = await deps.fetch(new URL(`/rest/v1/rpc/${name}`, url), {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+    signal: AbortSignal.timeout(15_000),
   });
-  return rows.length > 0;
+  if (!response.ok) throw new DeliveryError('backend_request_failed', 502, response.status);
+  try { return await response.json(); } catch { throw new DeliveryError('invalid_backend_response', 502); }
+}
+
+/** A server-only database claim serializes simultaneous webhooks for one source. */
+export async function claimDelivery(
+  deps: Dependencies, channel: Channel, id: string,
+): Promise<{ state: 'claimed' | 'busy' | 'sent'; claimId: string }> {
+  const claimId = crypto.randomUUID();
+  const state = await deliveryRpc(deps, 'claim_delivery', {
+    p_channel: channel, p_source_id: id, p_claim_id: claimId,
+  });
+  if (state !== 'claimed' && state !== 'busy' && state !== 'sent') {
+    throw new DeliveryError('invalid_backend_response', 502);
+  }
+  return { state, claimId };
 }
 
 /** Record only operational metadata; never store recipient/token/provider body. */
-export async function recordAttempt(
-  deps: Dependencies, channel: Channel, id: string, outcome: 'sent' | 'skipped' | 'failed',
-  reason?: string, providerStatus?: number,
+export async function finishDelivery(
+  deps: Dependencies, channel: Channel, id: string, claimId: string,
+  outcome: 'sent' | 'skipped' | 'failed', reason?: string, providerStatus?: number,
 ): Promise<boolean> {
   try {
-    const { url, key } = supabase(deps);
-    const response = await deps.fetch(new URL('/rest/v1/delivery_attempts', url), {
-      method: 'POST',
-      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ channel, source_id: id, outcome, reason: reason ?? null, provider_status: providerStatus ?? null }),
-    });
-    return response.ok;
+    return await deliveryRpc(deps, 'finish_delivery', {
+      p_channel: channel, p_source_id: id, p_claim_id: claimId,
+      p_outcome: outcome, p_reason: reason ?? null, p_provider_status: providerStatus ?? null,
+    }) === true;
   } catch { return false; }
 }
 

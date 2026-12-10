@@ -12,7 +12,7 @@ This report describes code in this branch, not an acceptance or production-readi
 | Organizer | Event dashboard, three-step creation/edit, poster selection, management, attendance, volunteer assignment and seat requests. A form reuses its draft ID for retries after a lost create response or a later upload failure. | Row creation, Storage upload and submission are not one transaction. After leaving/restarting the form, check My events before creating another draft. Actual Storage and device picker behavior are unverified. |
 | Volunteer | Assigned-event list, camera scanner and online verification outcomes. | Camera permissions, lifecycle, real QR scans and concurrent check-ins need device/hosted testing. Offline check-in is intentionally not supported. |
 | Administrator | Dashboard, status-filtered event review, users, categories, seats, reports, settings and audit views. | The controls need hosted authorization/integration testing; some lists are bounded and need pagination. |
-| Backend | Supabase RLS and transactional RPCs, private posters, notification preferences, reminder queue and server-only email/push webhooks. | Isolated SQL tests include selected overlapping transactions. Live Auth, PostgREST, Storage, Realtime, delivery providers, cron, hosted concurrency and stress remain unverified. FCM does not have a concurrency-safe delivery deduplication guarantee here. |
+| Backend | Supabase RLS and transactional RPCs, private posters, notification preferences, reminder queue and server-only email/push webhooks with bounded delivery claims. | Isolated SQL tests include selected overlapping transactions. Live Auth, PostgREST, Storage, Realtime, delivery providers, cron, hosted concurrency and stress remain unverified. Claims reduce overlapping sends but cannot guarantee exactly-once delivery after an ambiguous provider response or expired lease. |
 
 ## Design reference map
 
@@ -20,7 +20,7 @@ The [self-contained canvas](DESIGN_CANVAS.html) groups the eight supplied boards
 
 ## Data and upgrade safety
 
-`supabase/schema.sql` is for a fresh application schema. The versioned `20261208000001_upgrade_early_security.sql` is for installations that already recorded an earlier form of `20261208000000`; it includes preflight checks for conflicting reminders and invalid settings and does not silently remove data. The automated fixture tests one representative old migration snapshot, data preservation, preflight failures and repeat application, but this is not a test of every possible real deployment. Back up and rehearse upgrades against a restored copy. See [README](../README.md#supabase-setup).
+`supabase/schema.sql` is for a fresh application schema. Versioned upgrades `20261208000001_upgrade_early_security.sql` and `20261208000002_privacy_and_event_integrity.sql` include preflights for conflicting reminders, invalid settings and conflicting or oversized push tokens; they do not silently reconcile existing conflicts. The latter removes direct client event deletion and uses an atomic token-binding RPC. The automated fixture tests one representative old migration snapshot, data preservation, selected preflight failures and repeat application, but this is not a test of every possible real deployment. Back up and rehearse upgrades against a restored copy; coordinate the client rollout because the token write API changes. See [README](../README.md#supabase-setup).
 
 ## Known release blockers
 

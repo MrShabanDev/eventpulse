@@ -12,11 +12,13 @@ class AuthState {
   const AuthState({
     this.profile,
     this.isLoading = false,
+    this.isSigningOut = false,
     this.error,
   });
 
   final UserProfile? profile;
   final bool isLoading;
+  final bool isSigningOut;
   final String? error;
 
   bool get isAuthenticated => profile != null;
@@ -25,12 +27,14 @@ class AuthState {
   AuthState copyWith({
     UserProfile? profile,
     bool? isLoading,
+    bool? isSigningOut,
     String? error,
     bool clearProfile = false,
   }) {
     return AuthState(
       profile: clearProfile ? null : (profile ?? this.profile),
       isLoading: isLoading ?? this.isLoading,
+      isSigningOut: isSigningOut ?? this.isSigningOut,
       error: error,
     );
   }
@@ -89,7 +93,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<bool> signIn(String email, String password) async {
     final generation = ++_sessionGeneration;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, isSigningOut: false, error: null);
     try {
       final profile = await _repo.signIn(email: email, password: password);
       if (!_current(generation)) return false;
@@ -118,7 +122,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? organizationName,
   }) async {
     final generation = ++_sessionGeneration;
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, isSigningOut: false, error: null);
     try {
       final profile = await _repo.signUp(
         email: email,
@@ -150,18 +154,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    if (state.isSigningOut) return;
     final generation = ++_sessionGeneration;
     final user = state.profile;
-    if (user != null) {
-      try {
-        await _repo.clearFcmToken(user.id);
-      } catch (_) {
-        // A token cleanup failure must not trap the user in a session.
+    // Stop accepting new token saves before queued cleanup starts. An already
+    // running save is serialized ahead of clearFcmToken by the repository.
+    state = state.copyWith(isSigningOut: true);
+    try {
+      if (user != null) {
+        try {
+          await _repo.clearFcmToken(user.id).timeout(const Duration(seconds: 5));
+        } catch (_) {
+          // Failed cleanup must not trap the user in a session. Push content
+          // is generic because offline revocation cannot be guaranteed.
+        }
       }
+      if (!_current(generation)) return;
+      await _repo.signOut();
+      if (_current(generation)) state = const AuthState();
+    } catch (_) {
+      if (_current(generation)) state = state.copyWith(isSigningOut: false);
+      rethrow;
     }
-    if (!_current(generation)) return;
-    await _repo.signOut();
-    if (_current(generation)) state = const AuthState();
   }
 
   Future<void> refreshProfile() async {
@@ -181,8 +195,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   void updateLocalProfile(UserProfile profile) {
-    if (state.profile?.id != profile.id) _sessionGeneration++;
-    state = state.copyWith(profile: profile);
+    final switched = state.profile?.id != profile.id;
+    if (switched) _sessionGeneration++;
+    state = state.copyWith(profile: profile, isSigningOut: switched ? false : null);
   }
 }
 

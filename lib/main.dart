@@ -108,8 +108,11 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
     _foregroundMessages = null;
     if (user == null || !user.pushEnabled || Firebase.apps.isEmpty) return;
 
+    bool isCurrentPushSession() => mounted && generation == _pushGeneration &&
+        !ref.read(authProvider).isSigningOut && ref.read(currentUserProvider)?.id == user.id;
+
     Future<void> saveToken(String token) async {
-      if (!mounted || generation != _pushGeneration || ref.read(currentUserProvider)?.id != user.id) return;
+      if (!isCurrentPushSession()) return;
       try {
         await ref.read(authRepositoryProvider).saveFcmToken(user.id, token);
       } catch (_) {
@@ -122,12 +125,12 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
       try {
         final messaging = FirebaseMessaging.instance;
         final token = await PushNotificationService(messaging).initialize();
-        if (!mounted || generation != _pushGeneration || ref.read(currentUserProvider)?.id != user.id) return;
+        if (!isCurrentPushSession()) return;
         if (token != null) await saveToken(token);
-        if (!mounted || generation != _pushGeneration) return;
+        if (!isCurrentPushSession()) return;
         _tokenUpdates = messaging.onTokenRefresh.listen((value) => unawaited(saveToken(value)));
         _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
-          if (!mounted || generation != _pushGeneration) return;
+          if (!isCurrentPushSession()) return;
           ref.invalidate(notificationsProvider);
           final title = message.notification?.title;
           final body = message.notification?.body;
@@ -158,8 +161,9 @@ class _EventPulseAppState extends ConsumerState<EventPulseApp> {
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authProvider, (previous, next) {
       if (previous?.profile?.id != next.profile?.id ||
-          previous?.profile?.pushEnabled != next.profile?.pushEnabled) {
-        _configurePush(next.profile);
+          previous?.profile?.pushEnabled != next.profile?.pushEnabled ||
+          previous?.isSigningOut != next.isSigningOut) {
+        _configurePush(next.isSigningOut ? null : next.profile);
       }
     });
     return MaterialApp.router(

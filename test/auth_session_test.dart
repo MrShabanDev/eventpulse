@@ -22,6 +22,7 @@ class _AuthRepository extends AuthRepository {
   final clearToken = Completer<void>();
   int signOutCalls = 0;
   int signInCalls = 0;
+  Object? signOutError;
   void Function()? onSignOut;
 
   @override
@@ -47,6 +48,7 @@ class _AuthRepository extends AuthRepository {
   Future<void> signOut() async {
     signOutCalls++;
     onSignOut?.call();
+    if (signOutError != null) throw signOutError!;
   }
 }
 
@@ -171,6 +173,35 @@ void main() {
     expect(container.read(authProvider).error, contains('not active'));
   });
 
+  test('sign-out blocks new push saves while cleanup is in flight', () async {
+    final repo = _AuthRepository();
+    final container = _container(repo);
+    addTearDown(container.dispose);
+    final auth = container.read(authProvider.notifier);
+    auth.updateLocalProfile(_user);
+    final pending = auth.signOut();
+    expect(container.read(authProvider).isSigningOut, isTrue);
+    expect(container.read(authProvider).profile?.id, 'u1');
+    repo.clearToken.complete();
+    await pending;
+    expect(repo.signOutCalls, 1);
+    expect(container.read(authProvider).profile, isNull);
+    expect(container.read(authProvider).isSigningOut, isFalse);
+  });
+
+  test('a failed sign-out restores push eligibility for the existing session', () async {
+    final repo = _AuthRepository()..signOutError = StateError('synthetic error');
+    final container = _container(repo);
+    addTearDown(container.dispose);
+    final auth = container.read(authProvider.notifier);
+    auth.updateLocalProfile(_user);
+    final pending = auth.signOut();
+    repo.clearToken.complete();
+    await expectLater(pending, throwsStateError);
+    expect(container.read(authProvider).profile?.id, 'u1');
+    expect(container.read(authProvider).isSigningOut, isFalse);
+  });
+
   test('a new session is not signed out by old token cleanup', () async {
     final repo = _AuthRepository();
     final container = _container(repo);
@@ -179,6 +210,7 @@ void main() {
     auth.updateLocalProfile(_user);
     final pending = auth.signOut();
     auth.updateLocalProfile(_other);
+    expect(container.read(authProvider).isSigningOut, isFalse);
     repo.clearToken.complete();
     await pending;
     expect(repo.signOutCalls, 0);

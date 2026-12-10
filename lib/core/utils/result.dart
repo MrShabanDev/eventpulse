@@ -28,7 +28,7 @@ class ErrorMessages {
         text.contains('connection') ||
         text.contains('network') ||
         text.contains('timeout')) {
-      return 'No internet connection. The operation has not been completed.';
+      return 'Connection problem. If you submitted a request, check its status before trying again.';
     }
     if (text.contains('jwt') || text.contains('auth')) {
       return 'Your session has expired. Please sign in again.';

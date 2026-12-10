@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/result.dart';
+import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
@@ -26,7 +27,7 @@ class RegistrationSuccessScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Registration confirmed')),
+      appBar: AppBar(title: const Text('Your ticket')),
       body: user == null
           ? const ErrorState(message: 'Please sign in to view your ticket.')
           : FutureBuilder(
@@ -48,25 +49,44 @@ class RegistrationSuccessScreen extends ConsumerWidget {
                     message: 'Ticket not found. Please check My Tickets.',
                   );
                 }
+                // A retry may return a ticket that was used or invalidated
+                // while the request was in flight. Never present it as a new
+                // valid admission, even when registration once succeeded.
+                final (heading, description, icon, color) = switch (ticket.status) {
+                  TicketStatus.valid => (
+                    "You're registered!",
+                    'Your ticket is ready. Show this QR code at the entrance.',
+                    Icons.check_circle_rounded,
+                    AppColors.success,
+                  ),
+                  TicketStatus.used => (
+                    'Already checked in',
+                    'This ticket has already been used for entry.',
+                    Icons.check_circle_outline_rounded,
+                    AppColors.deepTeal,
+                  ),
+                  TicketStatus.invalidated => (
+                    'Ticket no longer valid',
+                    'This ticket cannot be used for entry. Check the event details or My Tickets.',
+                    Icons.cancel_outlined,
+                    AppColors.deepTeal,
+                  ),
+                };
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(AppDimensions.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        size: 64,
-                        color: AppColors.success,
-                      ),
+                      Icon(icon, size: 64, color: color),
                       const VSpace(AppDimensions.md),
                       Text(
-                        "You're registered!",
+                        heading,
                         style: AppTextStyles.displayMedium,
                         textAlign: TextAlign.center,
                       ),
                       const VSpace(AppDimensions.sm),
                       Text(
-                        'Your ticket is ready. Show this QR code at the entrance.',
+                        description,
                         style: AppTextStyles.bodyMedium,
                         textAlign: TextAlign.center,
                       ),

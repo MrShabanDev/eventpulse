@@ -17,5 +17,16 @@ do $$ begin
   if not has_column_privilege('authenticated', 'public.profiles', 'push_enabled', 'UPDATE') then
     raise exception 'preference update grant missing';
   end if;
+  if (select fcm_token from public.profiles where id = '90000000-0000-0000-0000-000000000001')
+       <> 'synthetic-legacy-shared-token-123456789' then
+    raise exception 'reconciled legacy token was not preserved';
+  end if;
+  if has_column_privilege('authenticated', 'public.profiles', 'fcm_token', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.events', 'DELETE') then
+    raise exception 'privacy and event-integrity privileges not applied';
+  end if;
+  if to_regclass('public.uq_profiles_fcm_token') is null then
+    raise exception 'push token uniqueness index missing';
+  end if;
 end $$;
 select 'legacy upgrade fixture checks passed' as result;

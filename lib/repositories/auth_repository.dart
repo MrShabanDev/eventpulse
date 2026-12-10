@@ -1,11 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/utils/serialized_task_queue.dart';
 import '../models/enums.dart';
 import '../models/user_profile.dart';
 import 'base_repository.dart';
 
 /// Authentication + profile operations (FR-ACC-01..09, IF-SW-01).
 class AuthRepository extends BaseRepository {
+  // A sign-out cleanup must run after any already-started token save.
+  final _pushTokenWrites = SerializedTaskQueue();
+
   /// Creates the auth user and the matching public profile row.
   /// A database trigger creates the profile even if confirmation is required.
   /// Returns null when the user must confirm email before signing in.
@@ -96,15 +100,13 @@ class AuthRepository extends BaseRepository {
         .eq('id', profile.id).select('id').single();
   }
 
-  Future<void> saveFcmToken(String userId, String token) async {
-    await client
-        .from('profiles')
-        .update({'fcm_token': token}).eq('id', userId).select('id').single();
-  }
+  Future<void> saveFcmToken(String userId, String token) => _pushTokenWrites.run(() async {
+    await client.rpc('bind_push_token', params: {'p_user_id': userId, 'p_token': token});
+  });
 
-  Future<void> clearFcmToken(String userId) async {
-    await client.from('profiles').update({'fcm_token': null}).eq('id', userId).select('id').single();
-  }
+  Future<void> clearFcmToken(String userId) => _pushTokenWrites.run(() async {
+    await client.rpc('clear_push_token', params: {'p_user_id': userId});
+  });
 
   Future<void> updateNotificationPreferences(String userId, {bool? pushEnabled, bool? emailEnabled}) async {
     final changes = <String, dynamic>{

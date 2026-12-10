@@ -1,4 +1,4 @@
-import { authorize, DeliveryError, json, recordAttempt, selectRows, sourceId, wasSent, type Dependencies } from '../_shared/webhook.ts';
+import { authorize, claimDelivery, DeliveryError, finishDelivery, json, selectRows, sourceId, type Dependencies } from '../_shared/webhook.ts';
 
 function base64Url(bytes: Uint8Array): string {
   let binary = '';
@@ -26,6 +26,7 @@ async function accessToken(deps: Dependencies, account: Record<string, unknown>)
   const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(data)));
   const response = await deps.fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    signal: AbortSignal.timeout(15_000),
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${data}.${base64Url(signature)}` }),
   });
   if (!response.ok) throw new DeliveryError('fcm_oauth_failed', 502, response.status);
@@ -39,11 +40,15 @@ export async function handlePush(req: Request, deps: Dependencies): Promise<Resp
   const denied = await authorize(req, deps.env);
   if (denied) return denied;
   let id: string | undefined;
+  let claimId: string | undefined;
   try {
     id = await sourceId(req);
-    if (await wasSent(deps, 'push', id)) return json(200, { ok: true, alreadySent: true });
+    const claim = await claimDelivery(deps, 'push', id);
+    if (claim.state === 'sent') return json(200, { ok: true, alreadySent: true });
+    if (claim.state === 'busy') return json(202, { ok: true, inProgress: true });
+    claimId = claim.claimId;
     const notifications = await selectRows(deps, 'notifications', {
-      id: `eq.${id}`, select: 'id,user_id,title,body,related_event_id', limit: '1',
+      id: `eq.${id}`, select: 'id,user_id', limit: '1',
     });
     const notification = notifications[0];
     if (!notification || typeof notification.user_id !== 'string') throw new DeliveryError('notification_not_found', 404);
@@ -51,8 +56,9 @@ export async function handlePush(req: Request, deps: Dependencies): Promise<Resp
       id: `eq.${notification.user_id}`, select: 'fcm_token,push_enabled,account_status', limit: '1',
     });
     const profile = profiles[0];
-    if (!profile || profile.account_status !== 'active' || profile.push_enabled === false || !profile.fcm_token) {
-      const recorded = await recordAttempt(deps, 'push', id, 'skipped', 'no_active_push_target');
+    if (!profile || profile.account_status !== 'active' || profile.push_enabled !== true ||
+        typeof profile.fcm_token !== 'string' || !profile.fcm_token) {
+      const recorded = await finishDelivery(deps, 'push', id, claimId, 'skipped', 'no_active_push_target');
       return json(200, { ok: false, skipped: 'no_active_push_target', recorded });
     }
     const raw = deps.env.get('FCM_SERVICE_ACCOUNT_JSON');
@@ -65,17 +71,23 @@ export async function handlePush(req: Request, deps: Dependencies): Promise<Resp
     const token = await accessToken(deps, account);
     const response = await deps.fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+      // A device can receive a queued push after sign-out or an offline token
+      // cleanup failure. Keep lock-screen content generic; the authenticated
+      // in-app notification is the authoritative source of event details.
       body: JSON.stringify({ message: {
-        token: profile.fcm_token, notification: { title: notification.title, body: notification.body },
+        token: profile.fcm_token,
+        notification: { title: 'EventPulse', body: 'You have a new notification. Open EventPulse to view it.' },
         data: { notification_id: id },
       } }),
     });
     if (!response.ok) throw new DeliveryError('fcm_send_failed', 502, response.status);
-    const recorded = await recordAttempt(deps, 'push', id, 'sent', undefined, response.status);
+    const recorded = await finishDelivery(deps, 'push', id, claimId, 'sent', undefined, response.status);
     return json(200, { ok: true, recorded });
   } catch (error) {
     const failure = error instanceof DeliveryError ? error : new DeliveryError('delivery_failed');
-    const recorded = id ? await recordAttempt(deps, 'push', id, 'failed', failure.message, failure.providerStatus) : false;
+    const recorded = id && claimId
+      ? await finishDelivery(deps, 'push', id, claimId, 'failed', failure.message, failure.providerStatus) : false;
     return json(failure.status, { ok: false, error: failure.message, recorded });
   }
 }
