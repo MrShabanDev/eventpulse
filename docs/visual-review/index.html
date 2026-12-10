@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EventPulse · visual sample review</title>
+<style>
+:root{color-scheme:light;--ink:#012f34;--teal:#067269;--mint:#d5f9ec;--line:#b8e9db;--paper:#fff;--soft:#effaf6}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(140deg,#f6fcf9,#dcf9ed);color:var(--ink);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--teal);text-underline-offset:3px}.wrap{width:min(1200px,calc(100% - 36px));margin:auto}header{padding:48px 0 26px}.eyebrow{font-size:12px;letter-spacing:.13em;font-weight:800;color:var(--teal);margin:0 0 8px}h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.04em;line-height:1.1;margin:0 0 14px}header p{max-width:80ch;margin:0 0 12px}.summary{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}.badge{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--mint);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;white-space:nowrap}.warning{border-left:4px solid var(--teal);background:#fff;border-radius:8px;padding:16px 18px;max-width:95ch}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,465px),1fr));gap:20px;padding:10px 0 36px}.sample{border:1px solid var(--line);background:rgba(255,255,255,.8);border-radius:22px;padding:20px;box-shadow:0 12px 35px #03463d10}.sample-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}h2{font-size:1.2rem;letter-spacing:-.02em;margin:0}.note{font-size:.9rem;min-height:5em;margin:10px 0 18px;color:#315d5a}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}figure{margin:0}figcaption{font-size:.72rem;font-weight:800;letter-spacing:.03em;margin:0 0 8px;color:#416a66}img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #bfe8dd;background:#e8faf4}footer{padding:0 0 40px;font-size:.9rem;color:#315d5a}@media(max-width:500px){.wrap{width:calc(100% - 24px)}header{padding-top:28px}.sample{padding:14px}.note{min-height:0}.pair{gap:8px}}
+</style></head><body><header class="wrap"><p class="eyebrow">EVENTPULSE · DESIGN QA</p><h1>Visual sample review</h1>
+<p>Selected supplied references alongside offline Flutter widget captures with synthetic data. This is an aid to review, not a pixel-accuracy or production acceptance report.</p>
+<div class="summary"><span class="badge">9 selected states</span><span class="badge">8 reference batches</span><span class="badge">390 × 844 logical viewport</span></div>
+<div class="warning"><strong>Scope and limitations.</strong> The supplied archive has 80 screens/states; only the nine shown below were captured for this comparison. Widget tests inject sample data and simulate safe-area padding; they do not render device status bars, native dialogs, backend data, or camera output. Images here are compressed thumbnails. Full PNGs were uploaded by the <a href="https://github.com/MrShabanDev/eventpulse/actions/runs/48473295742/job/148902617409">visual-samples job</a> (subject to artifact retention). That job succeeded and independently decoded the synthetic ticket QR; the overall run also had a separate database-job failure. See the <a href="../QA_REPORT.md">QA report</a> for current results and <a href="../DESIGN_CANVAS.html">all reference boards</a>.</div></header>
+<main class="wrap grid"><article class="sample" id="02-discover">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 02</p><h2>01 / Discover</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The same headline, search, filters, featured event and dock are present. Counts and dates use synthetic data; the next event falls below the fold in this capture.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/02-discover.jpg" alt="Supplied reference for 01 / Discover"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/02-discover.jpg" alt="Offline Flutter widget capture for 01 / Discover"></figure>
+  </div>
+ </article>
+<article class="sample" id="04-ticket">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 04</p><h2>01 / Ticket</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The app sample is the ticket-detail route, not the reference’s tabbed My tickets view. It contains a real encoded synthetic payload and a longer opaque ID; the supplied QR is a mock-up.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/04-ticket.jpg" alt="Supplied reference for 01 / Ticket"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/04-ticket.jpg" alt="Offline Flutter widget capture for 01 / Ticket"></figure>
+  </div>
+ </article>
+<article class="sample" id="19-notifications">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 19</p><h2>02 / Notifications</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">Today / Earlier groupings and unread indicators are present. The fixture has three notifications rather than the four shown in the reference; delivery and Realtime are not exercised.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/19-notifications.jpg" alt="Supplied reference for 02 / Notifications"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/19-notifications.jpg" alt="Offline Flutter widget capture for 02 / Notifications"></figure>
+  </div>
+ </article>
+<article class="sample" id="21-onboarding">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 21</p><h2>03 / Onboarding</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The card, progress and action follow the reference direction. Illustration details, copy, spacing and operating-system chrome differ.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/21-onboarding.jpg" alt="Supplied reference for 03 / Onboarding"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/21-onboarding.jpg" alt="Offline Flutter widget capture for 03 / Onboarding"></figure>
+  </div>
+ </article>
+<article class="sample" id="38-create-event">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 38</p><h2>04 / Event creation</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The capture is an empty form while the reference is prefilled. Required markers, draft validation, field icons and secondary action styling differ; the layout remains scrollable.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/38-create-event.jpg" alt="Supplied reference for 04 / Event creation"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/38-create-event.jpg" alt="Offline Flutter widget capture for 04 / Event creation"></figure>
+  </div>
+ </article>
+<article class="sample" id="41-event-manage">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 41</p><h2>05 / Event management</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The app includes additional report actions below the fold. Approved-event editing is disabled to follow the SRS policy even though the reference depicts it as available.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/41-event-manage.jpg" alt="Supplied reference for 05 / Event management"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/41-event-manage.jpg" alt="Offline Flutter widget capture for 05 / Event management"></figure>
+  </div>
+ </article>
+<article class="sample" id="53-camera-permission">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 53</p><h2>06 / Camera permission</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">This is the app’s pre-permission explanation, not an operating-system permission dialog. It does not verify a real camera or denied-permission recovery.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/53-camera-permission.jpg" alt="Supplied reference for 06 / Camera permission"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/53-camera-permission.jpg" alt="Offline Flutter widget capture for 06 / Camera permission"></figure>
+  </div>
+ </article>
+<article class="sample" id="61-admin-dashboard">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 61</p><h2>07 / Administrator dashboard</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The app adds platform tools and the shared dock to preserve navigation. The counts are injected fixtures; administrator authorization is not exercised here.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/61-admin-dashboard.jpg" alt="Supplied reference for 07 / Administrator dashboard"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/61-admin-dashboard.jpg" alt="Offline Flutter widget capture for 07 / Administrator dashboard"></figure>
+  </div>
+ </article>
+<article class="sample" id="71-reported-events">
+  <div class="sample-head"><div><p class="eyebrow">SAMPLE 71</p><h2>08 / Reported events</h2></div><span class="badge">Manual review</span></div>
+  <p class="note">The app displays actionable individual reports and a separate closed tab rather than the reference’s event-grouped summary and inline recent history. This remains a visual difference.</p>
+  <div class="pair">
+    <figure><figcaption>Supplied reference</figcaption><img loading="lazy" src="reference/71-reported-events.jpg" alt="Supplied reference for 08 / Reported events"></figure>
+    <figure><figcaption>Synthetic Flutter capture</figcaption><img loading="lazy" src="capture/71-reported-events.jpg" alt="Offline Flutter widget capture for 08 / Reported events"></figure>
+  </div>
+ </article></main><footer class="wrap">Reference images are derived from the user-supplied design archive. Captures are from commit <code>bc18169</code>; they are synthetic and do not contain user or production data. A screen-by-screen device audit of all 80 states remains outstanding.</footer></body></html>

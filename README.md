@@ -2,11 +2,12 @@
 
 EventPulse is a Flutter event-discovery and smart-ticketing application with attendee, organizer, volunteer and admin workflows. It uses Riverpod, go_router, Supabase Auth/PostgreSQL/Storage/Realtime/Edge Functions and Firebase Cloud Messaging (FCM). Events are free; there is no payment or offline check-in flow.
 
-> **Development status:** this is not yet a verified production release. Automated Flutter tests, an isolated PostgreSQL fixture and mocked Edge Function tests run in GitHub Actions. A configured Supabase/Firebase project, release/iOS builds, real devices, delivery providers, concurrency, accessibility and pixel-level comparisons against all eight reference batches have **not** been validated end to end. An Android debug APK has compiled in CI without private configuration. See [implementation status](docs/IMPLEMENTATION_REPORT.md) and the [QA report](docs/QA_REPORT.md).
+> **Development status:** this is not yet a verified production release. Automated Flutter tests, isolated PostgreSQL fixtures (including selected concurrent transactions) and mocked Edge Function tests run in GitHub Actions. A configured Supabase/Firebase project, release/iOS builds, real devices, delivery providers, hosted concurrency, accessibility and pixel-level comparisons against all eight reference batches have **not** been validated end to end. An Android debug APK has compiled in CI without private configuration. See [implementation status](docs/IMPLEMENTATION_REPORT.md) and the [QA report](docs/QA_REPORT.md).
 
 ## Design and architecture
 
 - [Batch-wise design canvas](docs/DESIGN_CANVAS.html) — includes the supplied reference boards, implementation mapping and outstanding work. Board images are references, **not app screenshots**.
+- [Nine-state visual sample review](docs/visual-review/index.html) — synthetic Flutter captures alongside selected references, with known differences and limitations. The remaining states and real devices have not been fully compared.
 - Batch 1 supplies the master palette, bundled DM Sans font, spacing, radii and motion. Tokens live in `lib/core/theme/`; reusable `EP*` widgets live in `lib/widgets/ep/`.
 - `EPBottomNav` is the common Discover / Tickets / Notifications / Profile dock. Organizer/admin dashboards and event-level volunteer assignments are reached through Profile; the selected dock item remains Profile on those views.
 - Existing Riverpod providers, repositories and go_router routes remain the data/navigation layers. Transactional registration, check-in, approvals and cancellation live in PostgreSQL RPCs, not in mock UI data.
@@ -53,7 +54,7 @@ The `app_links` dependency is pinned to 6.3.3 for compatibility with the Flutter
 4. Enable Realtime for `public.notifications` if it is not already in the publication; confirm RLS and Storage policies in the actual project. Private posters use short-lived signed URLs and are readable only when the event is visible to the caller.
 5. Copy the project URL and **public anon key** into Flutter's `--dart-define` values. **Never put the service-role key, Firebase service-account JSON, email key or webhook secret in Flutter, Git, or chat.**
 
-The SQL fixture tests exercise important policies and sequential RPC flows, but do not establish that a hosted project's grants, external security configuration, or simultaneous transactions are correct. A production security review and concurrency test are still required.
+The SQL fixture exercises important policies, sequential RPC flows and selected overlapping PostgreSQL transactions. It does not establish that a hosted project's grants, external security configuration or all possible interleavings are correct. A production security review and hosted concurrency/load testing are still required.
 
 ### Email and push delivery
 
@@ -98,13 +99,15 @@ deno check supabase/functions/send-registration-email/index.ts \
 deno test supabase/functions/webhook_test.ts
 ```
 
-`.github/workflows/flutter-qa.yml` runs Flutter dependency resolution, Dart/Flutter analysis and tests, an Android debug build without private configuration, Deno handler tests, and PostgreSQL 15 fixture checks. The fixture creates minimal Auth/Storage stand-ins in an isolated database; it is **not** a hosted Supabase integration test. To run the fresh-schema fixture locally, use a new disposable PostgreSQL database with a superuser and execute `test/database/supabase_stub.sql`, `supabase/schema.sql`, `supabase/migrations/20261208000001_upgrade_early_security.sql`, and `test/database/security_test.sql` with `psql -v ON_ERROR_STOP=1`. The workflow also tests an early migration snapshot, representative legacy data, preflight rejection and repeated upgrade application in a second disposable database. Never point these fixtures at a real project.
+`.github/workflows/flutter-qa.yml` runs Flutter dependency resolution, Dart/Flutter analysis and tests, an Android debug build without private configuration, Deno handler tests, PostgreSQL 15 fixtures, and nine offline visual samples. The visual job independently decodes the synthetic ticket QR and uploads the full captures as a short-lived Actions artifact.
+
+The database fixture creates minimal Auth/Storage stand-ins in an isolated database; it is **not** a hosted Supabase integration test. To run the fresh-schema fixture locally, use a new disposable PostgreSQL database named `eventpulse_test` with a superuser and execute `test/database/supabase_stub.sql`, `supabase/schema.sql`, `supabase/migrations/20261208000001_upgrade_early_security.sql`, and `test/database/security_test.sql` in that order with `psql -v ON_ERROR_STOP=1`. Then install `psycopg[binary]==3.2.10` and run `PGDATABASE=eventpulse_test python3 test/database/concurrency_test.py` with the usual PostgreSQL connection environment variables. The concurrency script inserts dedicated synthetic rows, checks that its second session is blocked by the first and tests selected interleavings; it refuses a differently named database. The workflow also tests an early migration snapshot, representative legacy data, preflight rejection and repeated upgrade application in a second disposable database. **Never point these fixtures at a real project.**
 
 ## Release blockers / known gaps
 
 - The remaining batch 4–8 screen-specific layouts, variants and all 80 reference screens need visual comparison on devices; the design canvas explicitly identifies partial areas.
 - Test an installed Android app with onboarding, auth confirmation/recovery, role navigation, all forms, upload, calendar/share, QR scanning, camera denial, accessibility and offline/error states. An automated debug build, even when passing, does not verify these device flows. iOS is also unverified.
-- Deploy and test Supabase RLS/Storage/Realtime/Edge Functions, actual FCM and email, scheduler, retry behavior, database concurrency, performance, backups and restore.
+- Deploy and test Supabase RLS/Storage/Realtime/Edge Functions, actual FCM and email, scheduler, retry behavior, hosted concurrency and load, performance, backups and restore.
 - A publicly hosted approved-event page/link and an in-app privileged create-admin flow are not supplied. First-admin provisioning currently requires trusted SQL.
 - Lists are bounded and some admin/list screens still need pagination and complete state/visual audits. A single FCM token per profile does not support multiple simultaneous devices.
 - Event draft retries reuse one ID while the form remains open, including a lost create response. The event row, poster upload and review submission are not a single transaction. After leaving or restarting the form, check **My events** for a draft before starting another one.

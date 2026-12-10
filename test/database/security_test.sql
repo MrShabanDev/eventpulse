@@ -149,14 +149,32 @@ end $$;
 -- Use the real issued code through the postgres test owner; volunteers cannot
 -- rely on direct ticket reads in this fixture.
 reset role;
-create temporary table test_code as select ticket_code from public.tickets limit 1;
+create temporary table test_code as select ticket_code from public.tickets
+  where event_id = '10000000-0000-0000-0000-000000000001' limit 1;
 grant select on test_code to authenticated;
+-- A second assigned event lets the fixture exercise wrong-event without
+-- granting the volunteer access to enumerate ticket codes.
+insert into public.events(id, organizer_id, title, description, category_id, event_date, start_time, end_time, venue, capacity, status)
+values ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001',
+  'Other Event', 'A second synthetic event', (select id from public.categories limit 1),
+  current_date + 3, now() + interval '3 days', now() + interval '3 days 2 hours', 'A venue', 10, 'approved');
+insert into public.volunteer_assignments(event_id, volunteer_id) values
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003');
 set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $$ declare outcome jsonb; begin
+  outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
+  if outcome->>'outcome' <> 'notAssigned' then raise exception 'unassigned scan was not rejected: %', outcome; end if;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$ begin
   if (select count(*) from public.tickets) <> 0 then raise exception 'volunteer can enumerate ticket codes'; end if;
 end $$;
 do $$ declare outcome jsonb; begin
+  outcome := public.verify_ticket('invalid-code', '10000000-0000-0000-0000-000000000001');
+  if outcome->>'outcome' <> 'invalid' then raise exception 'invalid code was not rejected: %', outcome; end if;
+  outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000002');
+  if outcome->>'outcome' <> 'wrongEvent' then raise exception 'wrong-event scan was not rejected: %', outcome; end if;
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
   if outcome->>'outcome' <> 'success' then raise exception 'assigned verification failed: %', outcome; end if;
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
@@ -188,6 +206,11 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004'
 select public.set_account_status('00000000-0000-0000-0000-000000000002','active');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select public.cancel_event('10000000-0000-0000-0000-000000000001');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $$ declare outcome jsonb; begin
+  outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
+  if outcome->>'outcome' <> 'cancelledEvent' then raise exception 'cancelled-event scan was not rejected: %', outcome; end if;
+end $$;
 reset role;
 set role anon;
 select set_config('request.jwt.claim.sub','',false);

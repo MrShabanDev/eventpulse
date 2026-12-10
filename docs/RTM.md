@@ -35,8 +35,8 @@ Status key: 🧩 Code path present, not verified end to end · 🧪 Some focused
 | FR-REG-04 | Event details display | EventDetailsScreen | 🧩 |
 | FR-REG-05 | Register for free events | RegistrationScreen + RPC | 🧩 |
 | FR-REG-06 | Review stored info before submit | RegistrationScreen review card | 🧩 |
-| FR-REG-07 | One active registration per event | UNIQUE(event,attendee) + RPC idempotency | 🧩 |
-| FR-REG-08 | Server-side capacity validation | register_for_event (FOR UPDATE lock) | 🧩 |
+| FR-REG-07 | One active registration per event | UNIQUE(event,attendee) + RPC idempotency; controlled duplicate-registration race in isolated PostgreSQL | 🧪 |
+| FR-REG-08 | Server-side capacity validation | register_for_event (FOR UPDATE lock); controlled last-seat race in isolated PostgreSQL | 🧪 |
 | FR-REG-09 | Stop when full/closed | isFull + date checks in RPC | 🧩 |
 | FR-REG-10 | Confirmation + QR access | RegistrationSuccessScreen | 🧩 |
 | FR-REG-11 | View own registrations/tickets | MyTicketsScreen | 🧩 |
@@ -51,14 +51,14 @@ Status key: 🧩 Code path present, not verified end to end · 🧪 Some focused
 | FR-SEA-08 | Request + decision records | seat_requests table + audit | 🧩 |
 | FR-TKT-01 | Unique QR ticket per registration | register_for_event (opaque EP- + 32 hex characters) | 🧩 |
 | FR-TKT-02 | No personal info in QR | QR payload = ticket code only | 🧩 |
-| FR-TKT-03 | View own QR ticket | QrTicketView | 🧩 |
+| FR-TKT-03 | View own QR ticket | QrTicketView; synthetic widget capture independently decoded, device scan unverified | 🧪 |
 | FR-TKT-04 | Confirmation email (no QR in email) | send-registration-email Edge Function | ⚠️ |
 | FR-TKT-05 | Volunteer scans assigned events | ScannerScreen + assignment check | ⚠️ |
 | FR-TKT-06 | Server-side verification | verify_ticket RPC | 🧩 |
 | FR-TKT-07 | Record check-in on success | verify_ticket RPC | 🧩 |
 | FR-TKT-08 | Reject already-used tickets | status + UNIQUE check_ins | 🧩 |
 | FR-TKT-09 | Reject invalid/cancelled/wrong-event | verify_ticket outcomes | 🧩 |
-| FR-TKT-10 | Single check-in incl. simultaneous | UNIQUE(ticket_id) + exception handling | ⚠️ |
+| FR-TKT-10 | Single check-in incl. simultaneous | UNIQUE(ticket_id) + exception handling; one controlled overlapping-scan fixture, hosted/device test pending | 🧪 |
 | FR-TKT-11 | Offline → error, no check-in | ConnectivityService + outcome | ⚠️ |
 | FR-VOL-01 | Assign volunteers | VolunteersScreen | 🧩 |
 | FR-VOL-02 | Remove volunteers | VolunteersScreen | 🧩 |
@@ -121,7 +121,7 @@ Status key: 🧩 Code path present, not verified end to end · 🧪 Some focused
 
 ## Business rules
 
-The code and isolated fixture cover several rules, including approval, registration capacity, idempotent retry, seat decisions and sequential single check-in. A complete live, concurrent and adversarial verification of BR-01..19 has not been performed; do not treat this matrix as acceptance sign-off.
+The isolated fixtures cover several rules, including approval, capacity, idempotent retry, seat decisions and single check-in. Selected overlapping transactions have also been tested with real PostgreSQL sessions; a complete hosted, load, concurrency and adversarial verification of BR-01..19 has not been performed. Do not treat this matrix as acceptance sign-off.
 
 ## Open decisions (SRS §15) — defaults chosen
 

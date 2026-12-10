@@ -33,7 +33,7 @@ The [batch-wise canvas](DESIGN_CANVAS.html) maps each supplied board to code and
 | Buttons / fields / dock | 56 / 52 / 74 logical px; min touch 48 | `app_dimensions.dart` |
 | Spacing | 4pt grid; reusable EP* cards, controls and states | `lib/widgets/ep/` |
 
-The shared tokens are available across all eight batches, but only selected screen layouts have been individually redesigned. No pixel-level comparison or device screenshot has been performed.
+The shared tokens are available across all eight batches, but only selected screen layouts have been individually redesigned. A [nine-state offline sample review](visual-review/index.html) records visible differences. No full 80-state or pixel-level comparison or device screenshot has been performed.
 
 ## Screen inventory (core workflows)
 

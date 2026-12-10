@@ -2,31 +2,31 @@
 
 ## Status
 
-**In progress; not a production sign-off.** This workspace does not have a local Flutter/Dart SDK, a configured Supabase/Firebase project or a physical device. Flutter checks therefore run in GitHub Actions. Parser-only checks and mocked services are not substitutes for running the app.
+**In progress; not production acceptance.** Flutter checks run in GitHub Actions because the workspace has no local Flutter SDK. There is no configured Supabase/Firebase project or physical device here. A passing debug build, mocked service, synthetic widget image or isolated database fixture does not prove a deployed workflow.
 
 ## Recorded evidence
 
 | Check | Result and scope |
 |---|---|
-| Previous committed Flutter analysis/tests | [Actions run 48384455093](https://github.com/MrShabanDev/eventpulse/actions/runs/48384455093) passed on commit `78907d5`. This predates the latest event workflow changes. |
-| Event workflow changes | [Actions run 48389865823](https://github.com/MrShabanDev/eventpulse/actions/runs/48389865823) passed Flutter analysis/tests, PostgreSQL fixture/upgrade and mocked Edge Function jobs on `056520b`. The initial run `48389279429` failed because a new widget test targeted the app-bar label rather than the button; the test was corrected. The scanner lifecycle change passed in [run 48390189727](https://github.com/MrShabanDev/eventpulse/actions/runs/48390189727). |
-| Android debug build | The first build in [run 48390646400](https://github.com/MrShabanDev/eventpulse/actions/runs/48390646400) failed because `app_links` 6.4.1 requires a newer Flutter Gradle integration. After pinning 6.3.3, [run 48391238022](https://github.com/MrShabanDev/eventpulse/actions/runs/48391238022) passed the debug build and all other jobs on `ce04c5b`. No private backend configuration or real device was used; check the latest branch run for subsequent changes. |
-| PostgreSQL fresh schema and upgrade | Run 48389279429 passed a fresh schema plus a representative early migration snapshot, legacy poster/preference data, duplicate-reminder and invalid-setting preflights, repeat upgrade and sequential policy/RPC checks. Auth and Storage are stubs; no hosted Supabase or simultaneous transactions were tested. |
-| Edge Functions | Deno type-check and five mocked handler tests passed locally and in run 48389279429. They test secret/config rejection, provider response handling and selected push/email cases, not real delivery or concurrency. |
-| Dart syntax | The local syntax formatter/parser parsed 134 Dart files without syntax errors. It does not perform Dart type analysis or execute Flutter. |
-| Design references | Eight supplied boards were inspected and placed in the [canvas](DESIGN_CANVAS.html). They are reference images, not app captures; no 80-screen visual acceptance test has been performed. |
+| Last complete all-green run | [Actions run 48398296886](https://github.com/MrShabanDev/eventpulse/actions/runs/48398296886) passed Flutter analysis/tests, the PostgreSQL fixture/upgrade, mocked Edge Functions, nine offline visual samples and an Android debug build on `7237df6`. No private backend configuration or device was used. |
+| Subsequent Flutter and database work | On `caec4b7`, [run 48473607172](https://github.com/MrShabanDev/eventpulse/actions/runs/48473607172) passed analysis/tests, the visual job, the database job and mocked Edge Functions; check the run for the final Android result. Earlier runs `48473295742` and `48473451081` failed the new concurrency step because the pinned psycopg wheel did not support the runner's Python; the pin was corrected. |
+| PostgreSQL fresh schema and upgrade | The fixture applies the fresh schema and upgrade, then tests signup/RLS, storage stubs and RPCs. Locally, expanded scanner-outcome checks passed for valid, invalid, already-used, wrong-event, unassigned and cancelled-event cases. A second disposable database tests a representative early migration snapshot, legacy data, duplicate-reminder and invalid-setting preflights, repeat upgrade and sequential behavior. Auth, Storage and other Supabase-managed services are stand-ins. |
+| Controlled database concurrency | Six overlapping transactions passed locally on PostgreSQL 15.20 and in the `caec4b7` database job. Tests confirm that the second session is actually blocked by the first, then check competing last-seat registrations, duplicate registration, duplicate ticket scans, duplicate seat decisions and both registration/cancellation orders. These are selected controlled interleavings, **not** hosted Supabase, stress, crash/retry or comprehensive race testing. |
+| Edge Functions | Deno type-check and five mocked handler tests passed. They cover secret/config rejection, provider response handling and selected push/email cases, not actual delivery or concurrent deduplication. |
+| Visual samples and QR | Nine synthetic widget screenshots render in CI. The [side-by-side sample review](visual-review/index.html) records the references, captures and known differences; it does not cover the other 71 states or real devices. In the visual job, ZXing independently decoded the rendered ticket as the expected synthetic opaque code `EP-0123456789ABCDEF0123456789ABCDEF`. That is not a physical camera scan. |
+| Local syntax | A parser check supplements CI; it is not Dart type analysis or executable QA. CI runs Flutter/Dart analysis and tests, including a formatter test under `America/Los_Angeles`. |
 
 ## Focused automated coverage
 
-The repository includes tests for shared components, theme/model parsing, validators, attendance percentages, onboarding, role navigation, notification filtering, poster path handling, event draft retry behavior, form loading/disposal, registration double-tap protection and administrator status filtering. The event workflow tests passed in run 48389865823; the subsequent scanner change passed analysis/tests in run 48390189727. The existing QR widget test checks widget presence and a semantic label; it does **not** independently decode the generated QR image.
+Tests cover shared components, theme/model parsing, validators, attendance percentages, onboarding, role navigation, notification filtering and session/disposal guards, poster paths, draft retry behavior, event creation, registration double-tap protection, organizer management, administrator decisions and scanner lifecycle using a fake platform. One event-creation widget test exercises a 320 × 640 viewport at 150% text scaling; this does **not** establish accessibility across the app.
 
 ## Not yet verified
 
-- Android release signing/build and real-device behavior; iOS builds, screen sizes, large text, contrast, screen readers and visual comparison against all 80 states.
-- Real camera permission denial/recovery, scanner lifecycle, QR decoding, verification latency and offline behavior.
+- Android release signing/build and actual devices; iOS builds, supported screen sizes, large text across all screens, contrast, screen readers and visual comparison against all 80 states.
+- Real camera permission denial/recovery, scanner lifecycle, physical QR scans, verification latency and offline behavior.
 - Hosted Supabase Auth/deep links, migration history/upgrades, PostgREST, Storage permissions/signing, Realtime and webhooks.
 - Real Resend/FCM delivery, multiple devices, scheduler operation, retry behavior and concurrent duplicate deliveries.
-- Simultaneous registrations, check-ins, administrative decisions and event changes; security/adversarial and performance tests.
-- Public approved-event page, native calendar/share, retention/deletion processing, backups and a restore drill.
+- Hosted/database stress, other interleavings, security/adversarial and performance tests.
+- Public approved-event page, standalone poster-to-gallery save, native calendar/share, retention/deletion processing, backups and a restore drill.
 
 See [implementation status](IMPLEMENTATION_REPORT.md) and [README setup](../README.md) for deployment prerequisites and known gaps.
