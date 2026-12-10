@@ -5,6 +5,7 @@ import 'package:eventpulse/core/services/connectivity_service.dart';
 import 'package:eventpulse/core/theme/app_theme.dart';
 import 'package:eventpulse/models/app_event.dart';
 import 'package:eventpulse/models/enums.dart';
+import 'package:eventpulse/models/ticket_verification.dart';
 import 'package:eventpulse/models/user_profile.dart';
 import 'package:eventpulse/providers/auth_provider.dart';
 import 'package:eventpulse/providers/data_providers.dart';
@@ -48,9 +49,9 @@ class _Connection extends ConnectivityService {
 
 class _Tickets extends TicketRepository {
   int calls = 0;
-  Future<VerificationOutcome> answer = Future.value(VerificationOutcome.success);
+  Future<TicketVerification> answer = Future.value(const TicketVerification(outcome: VerificationOutcome.success));
   @override
-  Future<VerificationOutcome> verifyTicket({required String ticketCode, required String eventId}) {
+  Future<TicketVerification> verifyTicket({required String ticketCode, required String eventId}) {
     calls++;
     return answer;
   }
@@ -186,6 +187,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('an already-used scan shows the original attendee and check-in time', (tester) async {
+    final tickets = _Tickets()..answer = Future.value(TicketVerification(
+      outcome: VerificationOutcome.alreadyUsed,
+      attendeeName: 'Synthetic Attendee',
+      checkedInAt: DateTime.utc(2030, 1, 2, 10, 30),
+    ));
+    await _openScanner(tester, _Auth(), _Connection(), tickets);
+    platform.scan('used-ticket');
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Already checked in'), findsOneWidget);
+    expect(find.text('Attendee: Synthetic Attendee'), findsOneWidget);
+    expect(find.textContaining('Checked in:'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('unrelated scan outcomes discard any unexpected identity fields', () {
+    final result = TicketVerification.fromJson({
+      'outcome': 'wrongEvent',
+      'attendee_name': 'Unexpected person',
+      'checked_in_at': '2030-01-02T10:30:00Z',
+    });
+    expect(result.outcome, VerificationOutcome.wrongEvent);
+    expect(result.attendeeName, isNull);
+    expect(result.checkedInAt, isNull);
+  });
+
   testWidgets('a new session restarts the camera and prevents the old RPC', (tester) async {
     final auth = _Auth();
     final connection = _Connection();
@@ -223,7 +253,7 @@ void main() {
     final auth = _Auth();
     final connection = _Connection();
     final tickets = _Tickets();
-    final result = Completer<VerificationOutcome>();
+    final result = Completer<TicketVerification>();
     tickets.answer = result.future;
     await _openScanner(tester, auth, connection, tickets);
     platform.scan('old-ticket');
@@ -234,7 +264,7 @@ void main() {
     await tester.pump();
     auth.updateLocalProfile(_first);
     await tester.pump();
-    result.complete(VerificationOutcome.success);
+    result.complete(const TicketVerification(outcome: VerificationOutcome.success));
     await tester.pump();
     expect(find.text('Checked in'), findsNothing);
     expect(find.text('Scan tickets'), findsOneWidget);

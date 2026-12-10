@@ -11,7 +11,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/extensions.dart';
+import '../../core/utils/formatters.dart';
 import '../../models/enums.dart';
+import '../../models/ticket_verification.dart';
 import '../../providers/data_providers.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ep/ep.dart';
@@ -41,7 +43,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   int _sessionGeneration = 0;
   bool _ready = false;
   bool _processing = false;
-  VerificationOutcome? _lastOutcome;
+  TicketVerification? _lastResult;
   String? _lastCode;
 
   MobileScannerController _newController() => MobileScannerController(
@@ -75,7 +77,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     _cameraOperations = _cameraOperations.then((_) async {
       if (_disposed || !mounted || _resetting) return;
       final shouldRun = _ready && _foreground && !_processing &&
-          _lastOutcome == null && !_cameraFault &&
+          _lastResult == null && !_cameraFault &&
           ref.read(currentUserProvider) != null;
       try {
         if (shouldRun) {
@@ -127,10 +129,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     // Even a return to the same account represents a new session; an older
     // in-flight verification must never update its UI or continue to an RPC.
     _sessionGeneration++;
-    if (_processing || _lastOutcome != null || _lastCode != null) {
+    if (_processing || _lastResult != null || _lastCode != null) {
       setState(() {
         _processing = false;
-        _lastOutcome = null;
+        _lastResult = null;
         _lastCode = null;
       });
     }
@@ -148,7 +150,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
-    if (!_foreground || _processing || _lastOutcome != null) return;
+    if (!_foreground || _processing || _lastResult != null) return;
     final code = capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;
     if (code == null || code.isEmpty) return;
     await _verify(code);
@@ -171,26 +173,26 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     });
     await _syncCamera();
     if (!_isCurrentSession(userId, generation)) return;
-    VerificationOutcome outcome;
+    TicketVerification result;
     try {
       final online = await connectivity.isOnline;
       if (!_isCurrentSession(userId, generation)) return;
-      outcome = online
+      result = online
           ? await repository.verifyTicket(ticketCode: code, eventId: widget.eventId)
-          : VerificationOutcome.offline;
+          : const TicketVerification(outcome: VerificationOutcome.offline);
     } catch (_) {
-      outcome = VerificationOutcome.unknown;
+      result = const TicketVerification(outcome: VerificationOutcome.unknown);
     }
     if (!_isCurrentSession(userId, generation)) return;
     setState(() {
-      _lastOutcome = outcome;
+      _lastResult = result;
       _processing = false;
     });
   }
 
   void _scanNext() {
     setState(() {
-      _lastOutcome = null;
+      _lastResult = null;
       _lastCode = null;
     });
     unawaited(_syncCamera());
@@ -227,8 +229,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         ),
       );
     }
-    final outcome = _lastOutcome;
-    if (outcome != null) return _resultScreen(context, outcome);
+    final result = _lastResult;
+    if (result != null) return _resultScreen(context, result);
     if (_resetting) return const Scaffold(body: Center(child: EPLoadingState(message: 'Starting camera…')));
     if (_cameraFault) {
       return _cameraError(context, const MobileScannerException(errorCode: MobileScannerErrorCode.genericError));
@@ -328,8 +330,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     );
   }
 
-  Widget _resultScreen(BuildContext context, VerificationOutcome outcome) {
+  Widget _resultScreen(BuildContext context, TicketVerification result) {
+    final outcome = result.outcome;
     final success = outcome == VerificationOutcome.success;
+    final showReceipt = success || outcome == VerificationOutcome.alreadyUsed;
     final (title, icon) = switch (outcome) {
       VerificationOutcome.success => ('Checked in', Icons.check_rounded),
       VerificationOutcome.alreadyUsed => ('Already checked in', Icons.warning_amber_rounded),
@@ -366,6 +370,18 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
                         Text(title, style: AppTextStyles.h2.copyWith(color: success ? AppColors.white : AppColors.abyss), textAlign: TextAlign.center),
                         const SizedBox(height: 8),
                         Text(outcome.message, style: AppTextStyles.bodyMedium.copyWith(color: success ? AppColors.paleMint : AppColors.deepTeal), textAlign: TextAlign.center),
+                        if (showReceipt && result.attendeeName != null) ...[
+                          const SizedBox(height: 16),
+                          Text('Attendee: ${result.attendeeName}',
+                            style: AppTextStyles.title.copyWith(color: success ? AppColors.white : AppColors.abyss),
+                            textAlign: TextAlign.center),
+                        ],
+                        if (showReceipt && result.checkedInAt != null) ...[
+                          const SizedBox(height: 6),
+                          Text('Checked in: ${Formatters.dateTime(result.checkedInAt)}',
+                            style: AppTextStyles.bodyMedium.copyWith(color: success ? AppColors.paleMint : AppColors.deepTeal),
+                            textAlign: TextAlign.center),
+                        ],
                       ],
                     ),
                   ),

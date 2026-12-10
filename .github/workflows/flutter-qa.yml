@@ -117,6 +117,7 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f supabase/schema.sql &&
             psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql &&
             psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000002_privacy_and_event_integrity.sql &&
+            psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000003_scanner_receipts.sql &&
             psql -v ON_ERROR_STOP=1 -f test/database/security_test.sql &&
             psql -v ON_ERROR_STOP=1 -f test/database/delivery_claim_test.sql
           } 2>&1 | tee /tmp/database-test.log || {
@@ -177,6 +178,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "update public.profiles set fcm_token = null where id = '90000000-0000-0000-0000-000000000005';"
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000002_privacy_and_event_integrity.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000002_privacy_and_event_integrity.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000003_scanner_receipts.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000003_scanner_receipts.sql
           psql -v ON_ERROR_STOP=1 -f test/database/upgrade_verify.sql
           psql -v ON_ERROR_STOP=1 -f test/database/security_test.sql
           psql -v ON_ERROR_STOP=1 -f test/database/delivery_claim_test.sql

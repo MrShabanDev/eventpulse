@@ -155,8 +155,13 @@ def main():
         first_scan, second = overlap(db, 'same-ticket', VOLUNTEER, verify,
                                      (first['ticket_code'], RETRY_EVENT),
                                      VOLUNTEER, verify, (first['ticket_code'], RETRY_EVENT))
-        check(first_scan['outcome'] == 'success' and expect_value(second)['outcome'] == 'alreadyUsed',
+        second_scan = expect_value(second)
+        check(first_scan['outcome'] == 'success' and second_scan['outcome'] == 'alreadyUsed',
               f'Unexpected simultaneous scan outcomes: {first_scan}, {second}')
+        check(first_scan.get('attendee_name') == 'Attendee' and second_scan.get('attendee_name') == 'Attendee'
+              and first_scan.get('checked_in_at') is not None
+              and first_scan['checked_in_at'] == second_scan.get('checked_in_at'),
+              'Simultaneous scans did not return the same authorized check-in receipt')
         check(event_counts(db, RETRY_EVENT) == ('approved', 10, 1, 1, 1, 1, 1),
               f'Check-in counter is inconsistent: {event_counts(db, RETRY_EVENT)}')
         check(db.execute('''select count(*) from public.check_ins c join public.tickets t on t.id = c.ticket_id

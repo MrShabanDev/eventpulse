@@ -200,21 +200,33 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
 do $$ declare outcome jsonb; begin
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
-  if outcome->>'outcome' <> 'notAssigned' then raise exception 'unassigned scan was not rejected: %', outcome; end if;
+  if outcome->>'outcome' is distinct from 'notAssigned' or outcome ? 'attendee_name' or outcome ? 'checked_in_at' then
+    raise exception 'unassigned scan was not rejected privately: %', outcome;
+  end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$ begin
   if (select count(*) from public.tickets) <> 0 then raise exception 'volunteer can enumerate ticket codes'; end if;
 end $$;
-do $$ declare outcome jsonb; begin
+do $$ declare outcome jsonb; first_time text; begin
   outcome := public.verify_ticket('invalid-code', '10000000-0000-0000-0000-000000000001');
-  if outcome->>'outcome' <> 'invalid' then raise exception 'invalid code was not rejected: %', outcome; end if;
+  if outcome->>'outcome' is distinct from 'invalid' or outcome ? 'attendee_name' then
+    raise exception 'invalid code was not rejected privately: %', outcome;
+  end if;
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000002');
-  if outcome->>'outcome' <> 'wrongEvent' then raise exception 'wrong-event scan was not rejected: %', outcome; end if;
+  if outcome->>'outcome' is distinct from 'wrongEvent' or outcome ? 'attendee_name' or outcome ? 'checked_in_at' then
+    raise exception 'wrong-event scan was not rejected privately: %', outcome;
+  end if;
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
-  if outcome->>'outcome' <> 'success' then raise exception 'assigned verification failed: %', outcome; end if;
+  if outcome->>'outcome' is distinct from 'success' or outcome->>'attendee_name' is distinct from 'Attendee' or outcome->>'checked_in_at' is null then
+    raise exception 'assigned verification receipt was incomplete: %', outcome;
+  end if;
+  first_time := outcome->>'checked_in_at';
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
-  if outcome->>'outcome' <> 'alreadyUsed' then raise exception 'repeated scan accepted: %', outcome; end if;
+  if outcome->>'outcome' is distinct from 'alreadyUsed' or outcome->>'attendee_name' is distinct from 'Attendee'
+     or outcome->>'checked_in_at' is distinct from first_time then
+    raise exception 'repeated scan did not return the original check-in receipt: %', outcome;
+  end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $$ begin
@@ -253,7 +265,7 @@ select public.cancel_event('10000000-0000-0000-0000-000000000001');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$ declare outcome jsonb; begin
   outcome := public.verify_ticket((select ticket_code from test_code), '10000000-0000-0000-0000-000000000001');
-  if outcome->>'outcome' <> 'cancelledEvent' then raise exception 'cancelled-event scan was not rejected: %', outcome; end if;
+  if outcome->>'outcome' is distinct from 'cancelledEvent' then raise exception 'cancelled-event scan was not rejected: %', outcome; end if;
 end $$;
 reset role;
 set role anon;
