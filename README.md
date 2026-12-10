@@ -7,7 +7,7 @@ EventPulse is a Flutter event-discovery and smart-ticketing application with att
 ## Design and architecture
 
 - [Batch-wise design canvas](docs/DESIGN_CANVAS.html) — includes the supplied reference boards, implementation mapping and outstanding work. Board images are references, **not app screenshots**.
-- [Nine-state visual sample review](docs/visual-review/index.html) — synthetic Flutter captures alongside selected references, with known differences and limitations. The remaining states and real devices have not been fully compared.
+- [Nine-state visual sample review](docs/visual-review/index.html) — synthetic Flutter captures alongside selected references, with known differences and limitations. The [80-state checklist](docs/VISUAL_CHECKLIST.md) tracks what remains unreviewed; real devices have not been fully compared.
 - Batch 1 supplies the master palette, bundled DM Sans font, spacing, radii and motion. Tokens live in `lib/core/theme/`; reusable `EP*` widgets live in `lib/widgets/ep/`.
 - `EPBottomNav` is the common Discover / Tickets / Notifications / Profile dock. Organizer/admin dashboards and event-level volunteer assignments are reached through Profile; the selected dock item remains Profile on those views.
 - Existing Riverpod providers, repositories and go_router routes remain the data/navigation layers. Transactional registration, check-in, approvals and cancellation live in PostgreSQL RPCs, not in mock UI data.
