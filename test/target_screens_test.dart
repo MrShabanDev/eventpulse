@@ -60,10 +60,12 @@ class _Online extends ConnectivityService {
 class _RegistrationRepo extends RegistrationRepository {
   Ticket? existing;
   Completer<Ticket?>? secondUserTicket;
+  bool failLookup = false;
   int registrations = 0;
 
   @override
   Future<Ticket?> existingTicket(String eventId, String attendeeId) async {
+    if (failLookup) throw StateError('Registration lookup failed');
     if (attendeeId == _secondUser.id && secondUserTicket != null) {
       return secondUserTicket!.future;
     }
@@ -253,6 +255,69 @@ void main() {
     // The sticky action must not grow to fill the page and hide its content.
     expect(tester.getSize(actionFinder).height, lessThan(120));
     expect(tester.getSize(find.byType(EventFullScreen)).height, 844);
+  });
+
+  testWidgets('08 keeps an existing registration accessible even when full', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
+    final repo = _RegistrationRepo()
+      ..existing = Ticket(
+        id: 'full-ticket',
+        registrationId: 'full-registration',
+        eventId: _fullEvent.id,
+        ticketCode: 'opaque-ticket-code',
+        status: TicketStatus.used,
+      );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventFullScreen), findsNothing);
+    await tester.tap(find.text('My registration'));
+    await tester.pumpAndSettle();
+    expect(find.text("You're already registered"), findsOneWidget);
+    expect(find.textContaining('already been checked in'), findsOneWidget);
+  });
+
+  testWidgets('08 waits for the new account before choosing its full state', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
+    final auth = _TestAuth();
+    final repo = _RegistrationRepo()
+      ..existing = Ticket(
+        id: 'full-ticket',
+        registrationId: 'full-registration',
+        eventId: _fullEvent.id,
+        ticketCode: 'opaque-ticket-code',
+        status: TicketStatus.valid,
+      )
+      ..secondUserTicket = Completer<Ticket?>();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: auth, registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.text('My registration'), findsOneWidget);
+    auth.changeUser(_secondUser);
+    await tester.pump();
+    expect(find.text('My registration'), findsNothing);
+    expect(find.text('Checking registration…'), findsOneWidget);
+    expect(find.byType(EventFullScreen), findsNothing);
+    repo.secondUserTicket!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(EventFullScreen), findsOneWidget);
+  });
+
+  testWidgets('08 offers a retry if registration lookup fails', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
+    final repo = _RegistrationRepo()..failLookup = true;
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventFullScreen), findsNothing);
+    expect(find.text('Retry registration check'), findsOneWidget);
+    repo.failLookup = false;
+    await tester.tap(find.text('Retry registration check'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventFullScreen), findsOneWidget);
   });
 
   testWidgets('09 review displays current profile and submits through the repository', (tester) async {

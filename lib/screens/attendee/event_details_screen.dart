@@ -31,7 +31,13 @@ class EventDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final eventAsync = ref.watch(eventDetailProvider(eventId));
     final user = ref.watch(currentUserProvider);
-    final tickets = ref.watch(myTicketsProvider);
+    // Look up this event for this account, rather than the first page of all
+    // tickets. The key prevents a previous account's cached state from being
+    // displayed while a new account's registration is loading.
+    final ticketKey = user == null ? null : (eventId: eventId, userId: user.id);
+    final ticketState = ticketKey == null
+        ? const AsyncData<Ticket?>(null)
+        : ref.watch(registrationTicketProvider(ticketKey));
 
     return eventAsync.when(
       loading: () => const Scaffold(
@@ -46,24 +52,18 @@ class EventDetailsScreen extends ConsumerWidget {
         ),
       ),
       data: (event) {
-        Ticket? existing;
-        for (final ticket in tickets.valueOrNull ?? <Ticket>[]) {
-          if (ticket.eventId == event.id &&
-              ticket.status != TicketStatus.invalidated) {
-            existing = ticket;
-            break;
-          }
-        }
-        final currentTicket = existing;
+        final checkingTicket = ticketState.isLoading;
+        final ticketFailed = !checkingTicket && ticketState.hasError;
+        final ticketResolved = !checkingTicket && !ticketFailed && ticketState.hasValue;
+        final currentTicket = ticketResolved ? ticketState.valueOrNull : null;
         final canRegister =
             event.isApproved && !event.isFull && event.isUpcoming;
         final canManage =
             user?.id == event.organizerId || user?.role == UserRole.admin;
-        // A current ticket takes priority over the full-event presentation.
-        // Wait for ticket data before choosing this state so an existing
-        // attendee is never presented with a disabled ticket action.
+        // Any confirmed registration takes priority, including used or
+        // invalidated tickets whose actual status must remain accessible.
         if (event.isApproved && event.isUpcoming && event.isFull &&
-            tickets.hasValue && currentTicket == null && !canManage) {
+            ticketResolved && currentTicket == null && !canManage) {
           return EventFullScreen(event: event);
         }
         final progress = event.capacity <= 0
@@ -407,21 +407,27 @@ class EventDetailsScreen extends ConsumerWidget {
                     const SizedBox(width: 16),
                     Expanded(
                       child: EPPrimaryButton(
-                        label: currentTicket != null
+                        label: checkingTicket
+                            ? 'Checking registration…'
+                            : ticketFailed
+                            ? 'Retry registration check'
+                            : currentTicket != null
                             ? 'My registration'
                             : canRegister
                             ? 'Register'
                             : event.isFull
                             ? 'Event full'
                             : 'Registration closed',
-                        trailingIcon: currentTicket != null || canRegister
+                        trailingIcon: ticketFailed
+                            ? Icons.refresh_rounded
+                            : !checkingTicket && (currentTicket != null || canRegister)
                             ? Icons.arrow_forward_rounded
                             : null,
-                        onPressed: currentTicket != null
-                            ? () => context.push(
-                                AppRoutes.registerEventPath(event.id),
-                              )
-                            : canRegister
+                        onPressed: checkingTicket
+                            ? null
+                            : ticketFailed && ticketKey != null
+                            ? () => ref.invalidate(registrationTicketProvider(ticketKey))
+                            : currentTicket != null || canRegister
                             ? () => context.push(
                                 AppRoutes.registerEventPath(event.id),
                               )
