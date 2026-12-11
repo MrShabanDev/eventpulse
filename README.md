@@ -2,7 +2,7 @@
 
 EventPulse is a Flutter event-discovery and smart-ticketing application with attendee, organizer, volunteer and admin workflows. It uses Riverpod, go_router, Supabase Auth/PostgreSQL/Storage/Realtime/Edge Functions and Firebase Cloud Messaging (FCM). Events are free; there is no payment or offline check-in flow.
 
-> **Development status:** this is not yet a verified production release. Automated Flutter tests, isolated PostgreSQL fixtures (including selected concurrent transactions) and mocked Edge Function tests run in GitHub Actions. A configured Supabase/Firebase project, release/iOS builds, real devices, delivery providers, hosted concurrency, accessibility and pixel-level comparisons against all eight reference batches have **not** been validated end to end. An Android debug APK has compiled in CI without private configuration. See [implementation status](docs/IMPLEMENTATION_REPORT.md) and the [QA report](docs/QA_REPORT.md).
+> **Development status:** this is not yet a verified production release. Automated Flutter tests, isolated PostgreSQL fixtures (including selected concurrent transactions) and mocked Edge Function tests run in GitHub Actions. A configured Supabase/Firebase project, release/iOS builds, physical devices, delivery providers, hosted concurrency, accessibility and pixel-level comparisons against all eight reference batches have **not** been validated end to end. An unconfigured Android debug APK has also been launched on an emulator; target-screen interactions there use synthetic data. See [implementation status](docs/IMPLEMENTATION_REPORT.md) and the [QA report](docs/QA_REPORT.md).
 
 ## Design and architecture
 
@@ -99,14 +99,26 @@ deno check supabase/functions/send-registration-email/index.ts \
 deno test supabase/functions/webhook_test.ts
 ```
 
-`.github/workflows/flutter-qa.yml` runs Flutter dependency resolution, Dart/Flutter analysis and tests, an Android debug build without private configuration, Deno handler tests, PostgreSQL 15 fixtures, and nine offline visual samples. The visual job independently decodes the synthetic ticket QR and uploads the full captures as a short-lived Actions artifact.
+`.github/workflows/flutter-qa.yml` runs Flutter dependency resolution, Dart/Flutter analysis and tests, Android debug and unsigned release builds without private configuration, Deno handler tests, PostgreSQL 15 fixtures and isolated PostgREST integration, and offline visual samples. The visual job independently decodes the synthetic ticket QR and uploads the captures as a short-lived Actions artifact.
+
+### Android emulator or connected-device smoke test
+
+With an Android emulator running or an Android phone connected with USB debugging enabled, select its ID from `flutter devices` and replace `DEVICE_ID` below:
+
+```bash
+flutter pub get
+flutter devices
+flutter test -d DEVICE_ID integration_test/android_device_smoke_test.dart
+```
+
+This test runs without Supabase defines. It checks the real unconfigured app startup and connectivity plugin, then exercises screens 06–10 with synthetic accounts, events, tickets and repository/router fixtures in reduced-motion mode. It does not test a live backend, camera, push delivery or physical-device accessibility. CI also installs and opens the unconfigured production APK separately; see `.github/workflows/android-emulator.yml` and the [QA report](docs/QA_REPORT.md). To run the actual app instead of the test, use `flutter run -d DEVICE_ID`; without the Supabase defines shown above it displays only the setup-required screen.
 
 The database fixture creates minimal Auth/Storage stand-ins in an isolated database; it is **not** a hosted Supabase integration test. To run the fresh-schema fixture locally, use a new disposable PostgreSQL database named `eventpulse_test` with a superuser and execute `test/database/supabase_stub.sql`, `supabase/schema.sql`, `supabase/migrations/20261208000001_upgrade_early_security.sql`, `supabase/migrations/20261208000002_privacy_and_event_integrity.sql`, `supabase/migrations/20261208000003_scanner_receipts.sql`, `test/database/security_test.sql` and `test/database/delivery_claim_test.sql` in that order with `psql -v ON_ERROR_STOP=1`. Then install `psycopg[binary]==3.2.10` and run `PGDATABASE=eventpulse_test python3 test/database/concurrency_test.py` with the usual PostgreSQL connection environment variables. The concurrency script inserts dedicated synthetic rows, checks that its second session is blocked by the first and tests selected interleavings; it refuses a differently named database. The workflow also tests an early migration snapshot, representative legacy data, preflight rejection and repeated upgrade application in a second disposable database. **Never point these fixtures at a real project.**
 
 ## Release blockers / known gaps
 
 - The remaining batch 4–8 screen-specific layouts, variants and all 80 reference screens need visual comparison on devices; the design canvas explicitly identifies partial areas.
-- Test an installed Android app with onboarding, auth confirmation/recovery, role navigation, all forms, upload, calendar/share, QR scanning, camera denial, accessibility and offline/error states. An automated debug build, even when passing, does not verify these device flows. iOS is also unverified.
+- Test the installed Android app on physical devices with a configured backend, including onboarding, auth confirmation/recovery, role navigation, forms, upload, calendar/share, QR scanning, camera denial, accessibility and offline/error states. The emulator smoke test covers only unconfigured startup and selected fixture-driven flows. The iOS project and platform-specific behavior are also unverified.
 - Deploy and test Supabase RLS/Storage/Realtime/Edge Functions, actual FCM and email, scheduler, retry behavior, hosted concurrency and load, performance, backups and restore.
 - A publicly hosted approved-event page/link and an in-app privileged create-admin flow are not supplied. First-admin provisioning currently requires trusted SQL.
 - Lists are bounded and some admin/list screens still need pagination and complete state/visual audits. A single FCM token per profile does not support multiple simultaneous devices.
