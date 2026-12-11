@@ -114,6 +114,25 @@ void main() {
         normal.any((event) => event.title == 'Tech Hidden Draft'),
         isFalse,
       );
+      final categories = await events.listCategories();
+      final conference = categories.singleWhere(
+        (item) => item.name == 'Conference',
+      );
+      final workshop = categories.singleWhere(
+        (item) => item.name == 'Workshop',
+      );
+      expect(
+        await events.listApproved(search: 'Tech', categoryId: conference.id),
+        hasLength(2),
+      );
+      expect(
+        await events.listApproved(search: 'Tech', categoryId: workshop.id),
+        isEmpty,
+      );
+      expect(
+        (await events.listApproved(search: 'South Hall')).single.title,
+        'Tech General',
+      );
 
       final exact = await events.listApproved(
         search: 'Tech, (AI) "Forum" \\ North',
@@ -190,7 +209,20 @@ void main() {
         ),
       );
 
+      final unassigned = await _FixtureScanner(
+        second,
+      ).verifyTicket(ticketCode: ticket.ticketCode, eventId: _singleSeatEvent);
+      expect(unassigned.outcome, VerificationOutcome.notAssigned);
+      expect(unassigned.attendeeName, isNull);
+      expect(unassigned.checkedInAt, isNull);
       final scanner = _FixtureScanner(volunteer);
+      final wrongEvent = await scanner.verifyTicket(
+        ticketCode: ticket.ticketCode,
+        eventId: _specialEvent,
+      );
+      expect(wrongEvent.outcome, VerificationOutcome.wrongEvent);
+      expect(wrongEvent.attendeeName, isNull);
+      expect(wrongEvent.checkedInAt, isNull);
       final firstScan = await scanner.verifyTicket(
         ticketCode: ticket.ticketCode,
         eventId: _singleSeatEvent,

@@ -36,6 +36,7 @@ insert into public.events(id, organizer_id, title, description, category_id, eve
    current_date + 2, now() + interval '2 days', now() + interval '2 days 2 hours', 'Entry Hall', 1, 'approved');
 
 insert into public.volunteer_assignments(event_id, volunteer_id) values
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004'),
   ('10000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000004');
 
 -- Give one attendee 101 older tickets. The ordinary ticket list is capped at
