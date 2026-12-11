@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>EventPulse · screens 06–10 review</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #e9fffa; background: #012f34; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(circle at 15% 0, #096a61 0, #023d40 36%, #012f34 72%); }
+    main { max-width: 1500px; margin: auto; padding: clamp(24px, 5vw, 68px); }
+    .eyebrow { color: #7af8c5; font-size: .72rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { font-size: clamp(2.1rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.04em; margin: .4em 0; }
+    .intro { max-width: 790px; color: #bde5dd; line-height: 1.6; }
+    .notice { max-width: 850px; margin: 24px 0 36px; padding: 15px 18px; border: 1px solid #3d817a; border-radius: 16px; background: #064c4b; color: #d1f4eb; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 22px; align-items: start; }
+    figure { margin: 0; padding: 12px; border-radius: 25px; background: #f2fcfa; color: #012f34; box-shadow: 0 20px 45px #001d2080; }
+    figure a { display: block; border-radius: 16px; overflow: hidden; }
+    img { display: block; width: 100%; height: auto; }
+    figcaption { padding: 15px 5px 6px; font-weight: 700; }
+    figcaption small { display: block; margin-top: 5px; font-size: .8rem; font-weight: 450; line-height: 1.4; color: #456d68; }
+    a:focus-visible { outline: 4px solid #49e3c7; outline-offset: 4px; }
+    footer { margin-top: 36px; color: #9acac1; font-size: .85rem; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">EventPulse · visual review</div>
+  <h1>Screens 06–10</h1>
+  <p class="intro">The five requested Flutter states, rendered individually from offline sample data. Select any screen to inspect the full 1170 × 2532 image.</p>
+  <p class="notice"><strong>Static review, not a live app.</strong> These are synthetic widget-test captures at a 390 × 844 logical viewport and 3× pixel ratio. Native system chrome, keyboard behavior, hosted data and physical-device performance are not represented.</p>
+  <div class="grid">
+    <figure><a href="06-search.png"><img src="06-search.png" alt="Search results with category filters and event cards" width="1170" height="2532"></a><figcaption>06 · Search<small>Results, category selection and event entry.</small></figcaption></figure>
+    <figure><a href="07-no-results.png"><img src="07-no-results.png" alt="No search results with suggested categories and recovery actions" width="1170" height="2532" loading="lazy"></a><figcaption>07 · No results<small>Empty-state guidance and recovery actions.</small></figcaption></figure>
+    <figure><a href="08-event-full.png"><img src="08-event-full.png" alt="Full event with capacity indicator and disabled registration" width="1170" height="2532" loading="lazy"></a><figcaption>08 · Event full<small>Capacity, organizer and disabled registration.</small></figcaption></figure>
+    <figure><a href="09-registration-review.png"><img src="09-registration-review.png" alt="Registration review with event and attendee details" width="1170" height="2532" loading="lazy"></a><figcaption>09 · Registration review<small>Event summary, profile details and confirmation.</small></figcaption></figure>
+    <figure><a href="10-already-registered.png"><img src="10-already-registered.png" alt="Already registered state with ticket and return actions" width="1170" height="2532" loading="lazy"></a><figcaption>10 · Already registered<small>Registration status and ticket navigation.</small></figcaption></figure>
+  </div>
+  <footer>Captured from commit <code>9d54cac</code> using offline Flutter widget tests. Reference styling and motion were compared with the supplied Drive screens 01–05; the attachment supplied the content and intended interactions for screens 06–10. These captures do not constitute device or user acceptance.</footer>
+</main>
+</body>
+</html>

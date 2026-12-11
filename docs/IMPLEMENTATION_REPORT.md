@@ -16,6 +16,8 @@ This report describes code in this branch, not an acceptance or production-readi
 
 ## Design reference map
 
+The scoped [screens 06–10 redesign review](SCREENS_06_10_REDESIGN.md) documents its separate attachment/content boundary, Drive 01–05 styling references, 3× synthetic captures and remaining device/backend limitations.
+
 The [self-contained canvas](DESIGN_CANVAS.html) groups the eight supplied boards and points to their corresponding implementation areas. Batches 1–3 cover discovery/tickets and account entry; batch 4 covers account states and event creation; batch 5 covers organizer management; batch 6 covers scanning; batches 7–8 cover administration and global states. A separate [nine-sample review](visual-review/index.html) pairs low-resolution synthetic widget captures with individual reference images and lists visible differences. The archive contains 80 states; this is not a complete comparison, device audit or pixel-level sign-off.
 
 ## Data and upgrade safety

@@ -248,9 +248,6 @@ jobs:
           exit "$status"
 
   visual-samples:
-    # Temporary, scoped permission for lossless synthetic review transport.
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -309,12 +306,6 @@ jobs:
           path: build/target-captures/*.png
           if-no-files-found: error
           retention-days: 14
-      # Temporary transport is limited to this work branch and synthetic data.
-      - name: Export lossless target renders for review
-        if: github.event_name == 'push' && github.ref == 'refs/heads/arena/e29f28a3-eventpulse'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tool/export_target_visual_blob.py
       - name: Decode the synthetic ticket QR independently
         run: |
           python3 -m pip install --user Pillow==11.3.0 zxing-cpp==2.3.0
