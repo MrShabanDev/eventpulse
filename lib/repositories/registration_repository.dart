@@ -8,6 +8,11 @@ import 'base_repository.dart';
 /// atomic capacity checks, duplicate prevention and ticket generation
 /// server-side (NFR-REL-01/03/05, BR-06/07).
 class RegistrationRepository extends BaseRepository {
+  static const _ticketSelect =
+      '*, events(title, event_date, start_time, end_time, venue), '
+      'registrations!inner(attendee_id, profiles!registrations_attendee_id_fkey(full_name)), '
+      'check_ins(checked_in_at)';
+
   /// Registers the current attendee and returns the issued ticket.
   Future<Ticket> registerForEvent(String eventId) async {
     final result = await client.rpc(
@@ -61,15 +66,23 @@ class RegistrationRepository extends BaseRepository {
   Future<List<Ticket>> myTickets(String attendeeId) async {
     final rows = await client
         .from('tickets')
-        .select(
-          '*, events(title, event_date, start_time, end_time, venue), '
-          'registrations!inner(attendee_id, profiles!registrations_attendee_id_fkey(full_name)), '
-          'check_ins(checked_in_at)',
-        )
+        .select(_ticketSelect)
         .eq('registrations.attendee_id', attendeeId)
         .order('created_at', ascending: false)
         .limit(100);
     return rows.map(Ticket.fromJson).toList();
+  }
+
+  /// Resolve one ticket for the current attendee, independent of the bounded
+  /// ticket list. The attendee filter complements the database's RLS policy.
+  Future<Ticket?> myTicketById(String ticketId, String attendeeId) async {
+    final row = await client
+        .from('tickets')
+        .select(_ticketSelect)
+        .eq('id', ticketId)
+        .eq('registrations.attendee_id', attendeeId)
+        .maybeSingle();
+    return row == null ? null : Ticket.fromJson(row);
   }
 
   /// Organizer attendee list for one of their events (FR-RPT-03).

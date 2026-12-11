@@ -21,7 +21,7 @@ The app must not claim a ticket is usable if its server status is used or invali
 
 ## Review and limitations
 
-The implementation uses a shared 12-second lifecycle-aware orbit, staggered finite entrances, animated selections and press feedback, a capacity-ring draw, registration-progress fills, fade/slide route transitions, and reduced-motion final states. The search field on Discover opens the new search route without changing Discover's visual design; the registration action now reaches the already-registered state when a current ticket exists. Ticket lookup is scoped to the signed-in user. Registration and capacity are still enforced by the existing RPC, not by animation or UI state. The search filter quotes reserved PostgREST syntax; it still requires hosted integration testing.
+The implementation uses a shared 12-second lifecycle-aware orbit, staggered finite entrances, animated selections and press feedback, a capacity-ring draw, registration-progress fills, fade/slide route transitions, and reduced-motion final states. The search field on Discover opens the new search route without changing Discover's visual design; the registration action now reaches the already-registered state when a current ticket exists. Registration and ticket-detail lookups are scoped to the signed-in user; the ticket destination resolves its ID directly rather than depending on the bounded ticket list. Registration and capacity are still enforced by the existing RPC, not by animation or UI state. The search filter quotes reserved PostgREST syntax; it and the direct ticket query still require hosted integration testing.
 
 ## Individual visual review
 

@@ -17,8 +17,10 @@ import 'package:eventpulse/screens/attendee/event_details_screen.dart';
 import 'package:eventpulse/screens/attendee/event_full_screen.dart';
 import 'package:eventpulse/screens/attendee/registration_screen.dart';
 import 'package:eventpulse/screens/attendee/search_screen.dart';
+import 'package:eventpulse/screens/attendee/ticket_detail_screen.dart';
 import 'package:eventpulse/screens/attendee/widgets/premium_target_widgets.dart';
 import 'package:eventpulse/widgets/common/poster_image.dart';
+import 'package:eventpulse/widgets/common/qr_ticket_view.dart';
 import 'package:eventpulse/widgets/ep/ep.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +64,21 @@ class _RegistrationRepo extends RegistrationRepository {
   Ticket? existing;
   Completer<Ticket?>? secondUserTicket;
   bool failLookup = false;
+  Ticket? detail;
+  Completer<Ticket?>? secondUserDetail;
+  bool failDetailLookup = false;
+  final detailLookups = <({String ticketId, String userId})>[];
   int registrations = 0;
+
+  @override
+  Future<Ticket?> myTicketById(String ticketId, String attendeeId) async {
+    detailLookups.add((ticketId: ticketId, userId: attendeeId));
+    if (failDetailLookup) throw StateError('Ticket lookup failed');
+    if (attendeeId == _secondUser.id && secondUserDetail != null) {
+      return secondUserDetail!.future;
+    }
+    return detail;
+  }
 
   @override
   Future<Ticket?> existingTicket(String eventId, String attendeeId) async {
@@ -124,7 +140,7 @@ const _categories = [
   Category(id: 'career', name: 'Career'),
 ];
 
-GoRouter _router(String initial) => GoRouter(
+GoRouter _router(String initial, {bool realTicketDetail = false}) => GoRouter(
   initialLocation: initial,
   routes: [
     GoRoute(path: AppRoutes.home, builder: (_, __) => const Scaffold(body: Text('Home destination'))),
@@ -137,7 +153,12 @@ GoRouter _router(String initial) => GoRouter(
       path: AppRoutes.registerEvent,
       builder: (_, state) => RegistrationScreen(eventId: state.pathParameters['id']!),
     ),
-    GoRoute(path: AppRoutes.ticketDetail, builder: (_, __) => const Scaffold(body: Text('Ticket destination'))),
+    GoRoute(
+      path: AppRoutes.ticketDetail,
+      builder: (_, state) => realTicketDetail
+          ? TicketDetailScreen(ticketId: state.pathParameters['id']!)
+          : const Scaffold(body: Text('Ticket destination')),
+    ),
     GoRoute(path: AppRoutes.registrationSuccess, builder: (_, __) => const Scaffold(body: Text('Success destination'))),
   ],
 );
@@ -479,6 +500,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ticket destination'), findsOneWidget);
     expect(repo.registrations, 0);
+  });
+
+  testWidgets('10 opens the ticket detail even when the bounded ticket list is empty', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.registerEventPath(_event.id), realTicketDetail: true);
+    final repo = _RegistrationRepo()
+      ..existing = _ticket
+      ..detail = _ticket;
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View my ticket'));
+    await tester.tap(find.text('View my ticket'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrTicketView), findsOneWidget);
+    expect(find.text('Ticket not found.'), findsNothing);
+    expect(repo.detailLookups, [(ticketId: _ticket.id, userId: _user.id)]);
+    expect(repo.registrations, 0);
+  });
+
+  testWidgets('ticket detail hides the previous account while a new lookup loads', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.ticketDetailPath(_ticket.id), realTicketDetail: true);
+    final auth = _TestAuth();
+    final repo = _RegistrationRepo()
+      ..detail = _ticket
+      ..secondUserDetail = Completer<Ticket?>();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: auth, registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrTicketView), findsOneWidget);
+    auth.changeUser(_secondUser);
+    await tester.pump();
+    expect(find.byType(QrTicketView), findsNothing);
+    expect(find.text('Loading ticket…'), findsOneWidget);
+    repo.secondUserDetail!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Ticket not found.'), findsOneWidget);
+    expect(find.byType(QrTicketView), findsNothing);
+    expect(repo.detailLookups.last, (ticketId: _ticket.id, userId: _secondUser.id));
+  });
+
+  testWidgets('ticket detail retries an individual lookup after an error', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.ticketDetailPath(_ticket.id), realTicketDetail: true);
+    final repo = _RegistrationRepo()
+      ..detail = _ticket
+      ..failDetailLookup = true;
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.byType(QrTicketView), findsNothing);
+    repo.failDetailLookup = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrTicketView), findsOneWidget);
+    expect(repo.detailLookups.length, 2);
   });
 
   testWidgets('10 keeps ticket navigation reachable with large text', (tester) async {

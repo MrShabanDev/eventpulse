@@ -113,6 +113,17 @@ final myTicketsProvider = FutureProvider.autoDispose<List<Ticket>>((ref) async {
   return ref.watch(registrationRepositoryProvider).myTickets(user.id);
 });
 
+/// A detail lookup is not limited by the first page of the ticket list. Its
+/// account key prevents stale ticket details from crossing an account switch.
+final myTicketDetailProvider = FutureProvider.autoDispose.family<
+    Ticket?, ({String ticketId, String userId})>((ref, key) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null || user.id != key.userId) return null;
+  return ref
+      .watch(registrationRepositoryProvider)
+      .myTicketById(key.ticketId, key.userId);
+});
+
 /// A registration state is keyed by both event and user so an account switch
 /// cannot expose the previous account's cached ticket.
 final registrationTicketProvider = FutureProvider.autoDispose.family<
