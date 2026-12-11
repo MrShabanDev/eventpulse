@@ -144,23 +144,15 @@ const _categories = [
 GoRouter _router(String initial, {bool realTicketDetail = false}) => GoRouter(
   initialLocation: initial,
   routes: [
-    GoRoute(
-      path: AppRoutes.home,
-      builder: (_, __) => const Scaffold(body: Text('Home destination')),
-    ),
-    GoRoute(
-      path: AppRoutes.search,
-      builder: (_, __) => const SearchScreen(autofocus: false),
-    ),
+    GoRoute(path: AppRoutes.home, builder: (_, __) => const Scaffold(body: Text('Home destination'))),
+    GoRoute(path: AppRoutes.search, builder: (_, __) => const SearchScreen(autofocus: false)),
     GoRoute(
       path: AppRoutes.eventDetails,
-      builder: (_, state) =>
-          EventDetailsScreen(eventId: state.pathParameters['id']!),
+      builder: (_, state) => EventDetailsScreen(eventId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: AppRoutes.registerEvent,
-      builder: (_, state) =>
-          RegistrationScreen(eventId: state.pathParameters['id']!),
+      builder: (_, state) => RegistrationScreen(eventId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: AppRoutes.ticketDetail,
@@ -168,10 +160,7 @@ GoRouter _router(String initial, {bool realTicketDetail = false}) => GoRouter(
           ? TicketDetailScreen(ticketId: state.pathParameters['id']!)
           : const Scaffold(body: Text('Ticket destination')),
     ),
-    GoRoute(
-      path: AppRoutes.registrationSuccess,
-      builder: (_, __) => const Scaffold(body: Text('Success destination')),
-    ),
+    GoRoute(path: AppRoutes.registrationSuccess, builder: (_, __) => const Scaffold(body: Text('Success destination'))),
   ],
 );
 
@@ -190,17 +179,13 @@ Widget _app({
       final query = ref.watch(searchQueryProvider).toLowerCase();
       final category = ref.watch(selectedCategoryProvider);
       return [_event].where((event) {
-        final matchesQuery =
-            query.isEmpty ||
+        final matchesQuery = query.isEmpty ||
             event.title.toLowerCase().contains(query) ||
             event.venue.toLowerCase().contains(query);
-        return matchesQuery &&
-            (category == null || event.categoryId == category);
+        return matchesQuery && (category == null || event.categoryId == category);
       }).toList();
     }),
-    eventDetailProvider.overrideWith(
-      (ref, id) async => id == _fullEvent.id ? _fullEvent : _event,
-    ),
+    eventDetailProvider.overrideWith((ref, id) async => id == _fullEvent.id ? _fullEvent : _event),
     myTicketsProvider.overrideWith((ref) async => const []),
   ],
   child: MaterialApp.router(
@@ -224,19 +209,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
   }
 
-  testWidgets('06 search filters real provider data and opens an event', (
-    tester,
-  ) async {
+  testWidgets('06 search filters real provider data and opens an event', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.search);
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: _RegistrationRepo(),
-      ),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Tech');
     await tester.pump(const Duration(milliseconds: 301));
@@ -245,66 +222,47 @@ void main() {
     expect(find.text('Tech Fest 2030'), findsOneWidget);
     await tester.tap(find.widgetWithText(EPChip, 'Technology'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<EPChip>(find.widgetWithText(EPChip, 'Technology')).selected,
-      isTrue,
-    );
+    expect(tester.widget<EPChip>(find.widgetWithText(EPChip, 'Technology')).selected, isTrue);
     await tester.tap(find.text('Tech Fest 2030'));
     await tester.pumpAndSettle();
     expect(find.text('About this event'), findsOneWidget);
   });
 
-  testWidgets(
-    '07 empty search clears and suggested categories are functional',
-    (tester) async {
-      await setPhoneSize(tester);
-      final router = _router(AppRoutes.search);
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(
-          router: router,
-          auth: _TestAuth(),
-          registrations: _RegistrationRepo(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'quantum');
-      await tester.pump(const Duration(milliseconds: 301));
-      await tester.pumpAndSettle();
-      expect(find.text('No events match'), findsOneWidget);
-      expect(find.textContaining('0 events found'), findsOneWidget);
-      await tester.ensureVisible(find.text('Clear search').last);
-      await tester.tap(find.text('Clear search').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Tech Fest 2030'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'quantum');
-      await tester.pump(const Duration(milliseconds: 301));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(EPChip, 'Technology'));
-      await tester.pumpAndSettle();
-      expect(find.text('Tech Fest 2030'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        isEmpty,
-      );
-    },
-  );
+  testWidgets('07 empty search clears and suggested categories are functional', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.search);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    expect(find.text('No events match'), findsOneWidget);
+    expect(find.textContaining('0 events found'), findsOneWidget);
+    await tester.ensureVisible(find.text('Clear search').last);
+    await tester.tap(find.text('Clear search').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tech Fest 2030'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(EPChip, 'Technology'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tech Fest 2030'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+  });
 
-  testWidgets('06 and 07 remain usable at 320 pixels with large text', (
-    tester,
-  ) async {
+  testWidgets('06 and 07 remain usable at 320 pixels with large text', (tester) async {
     await setPhoneSize(tester);
     tester.view.physicalSize = const Size(320, 640);
     final router = _router(AppRoutes.search);
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: _RegistrationRepo(),
-        textScale: 1.5,
-      ),
-    );
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: _RegistrationRepo(),
+      textScale: 1.5,
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Tech Fest 2030'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'quantum');
@@ -323,13 +281,7 @@ void main() {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.search);
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: _RegistrationRepo(),
-      ),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'quantum');
     await tester.pump(const Duration(milliseconds: 301));
@@ -340,27 +292,16 @@ void main() {
     expect(find.text('Home destination'), findsOneWidget);
   });
 
-  testWidgets('08 full event shows a disabled registration action', (
-    tester,
-  ) async {
+  testWidgets('08 full event shows a disabled registration action', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: _RegistrationRepo(),
-      ),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
     await tester.pumpAndSettle();
     expect(find.text('Full Tech Fest'), findsOneWidget);
     expect(find.text('0 spots left'), findsOneWidget);
     expect(find.text('300 of 300 registered'), findsOneWidget);
-    final actionFinder = find.widgetWithText(
-      EPPrimaryButton,
-      'Registration closed',
-    );
+    final actionFinder = find.widgetWithText(EPPrimaryButton, 'Registration closed');
     final action = tester.widget<EPPrimaryButton>(actionFinder);
     expect(action.onPressed, isNull);
     final foreground = action.disabledForegroundColor!.computeLuminance();
@@ -376,21 +317,17 @@ void main() {
     expect(find.text('Add to calendar'), findsOneWidget);
   });
 
-  testWidgets('08 keeps its disabled action visible on a compact screen', (
-    tester,
-  ) async {
+  testWidgets('08 keeps its disabled action visible on a compact screen', (tester) async {
     await setPhoneSize(tester);
     tester.view.physicalSize = const Size(320, 640);
     final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: _RegistrationRepo(),
-        textScale: 1.5,
-      ),
-    );
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: _RegistrationRepo(),
+      textScale: 1.5,
+    ));
     await tester.pumpAndSettle();
     final action = find.widgetWithText(EPPrimaryButton, 'Registration closed');
     expect(action, findsOneWidget);
@@ -399,24 +336,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('08 retains the event poster when one is supplied', (
-    tester,
-  ) async {
+  testWidgets('08 retains the event poster when one is supplied', (tester) async {
     await setPhoneSize(tester);
     const poster = 'https://example.test/poster.jpg';
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: EventFullScreen(event: _fullEvent.copyWith(posterUrl: poster)),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: EventFullScreen(event: _fullEvent.copyWith(posterUrl: poster)),
+    ));
     expect(tester.widget<PosterImage>(find.byType(PosterImage)).url, poster);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('08 keeps an existing registration accessible even when full', (
-    tester,
-  ) async {
+  testWidgets('08 keeps an existing registration accessible even when full', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
     final repo = _RegistrationRepo()
@@ -428,9 +359,7 @@ void main() {
         status: TicketStatus.used,
       );
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: _TestAuth(), registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
     await tester.pumpAndSettle();
     expect(find.byType(EventFullScreen), findsNothing);
     await tester.tap(find.text('My registration'));
@@ -439,9 +368,7 @@ void main() {
     expect(find.textContaining('already been checked in'), findsOneWidget);
   });
 
-  testWidgets('08 waits for the new account before choosing its full state', (
-    tester,
-  ) async {
+  testWidgets('08 waits for the new account before choosing its full state', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
     final auth = _TestAuth();
@@ -455,9 +382,7 @@ void main() {
       )
       ..secondUserTicket = Completer<Ticket?>();
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: auth, registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: auth, registrations: repo));
     await tester.pumpAndSettle();
     expect(find.text('My registration'), findsOneWidget);
     auth.changeUser(_secondUser);
@@ -475,9 +400,7 @@ void main() {
     final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
     final repo = _RegistrationRepo()..failLookup = true;
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: _TestAuth(), registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
     await tester.pumpAndSettle();
     expect(find.byType(EventFullScreen), findsNothing);
     expect(find.text('Retry registration check'), findsOneWidget);
@@ -487,98 +410,71 @@ void main() {
     expect(find.byType(EventFullScreen), findsOneWidget);
   });
 
-  testWidgets('08 a direct registration link to a full event stays closed', (
-    tester,
-  ) async {
+  testWidgets('08 a direct registration link to a full event stays closed', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.registerEventPath(_fullEvent.id));
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: _RegistrationRepo(),
-      ),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
     await tester.pumpAndSettle();
     expect(find.byType(EventFullScreen), findsOneWidget);
     expect(find.text('Review registration'), findsNothing);
-    expect(
-      tester
-          .widget<EPPrimaryButton>(
-            find.widgetWithText(EPPrimaryButton, 'Registration closed'),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(tester.widget<EPPrimaryButton>(
+      find.widgetWithText(EPPrimaryButton, 'Registration closed'),
+    ).onPressed, isNull);
   });
 
-  testWidgets(
-    '09 review displays current profile and submits through the repository',
-    (tester) async {
-      await setPhoneSize(tester);
-      final router = _router(AppRoutes.registerEventPath(_event.id));
-      final repo = _RegistrationRepo();
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(router: router, auth: _TestAuth(), registrations: repo),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Review registration'), findsOneWidget);
-      expect(find.text('First Attendee'), findsOneWidget);
-      expect(find.text('Example University'), findsOneWidget);
-      expect(find.text('Computing'), findsOneWidget);
-      await tester.ensureVisible(find.text('Confirm registration'));
-      await tester.tap(find.text('Confirm registration'));
-      await tester.pumpAndSettle();
-      expect(repo.registrations, 1);
-      expect(find.text('Success destination'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    '09 review remains scrollable on a compact screen with large text',
-    (tester) async {
-      await setPhoneSize(tester);
-      tester.view.physicalSize = const Size(320, 640);
-      final router = _router(AppRoutes.registerEventPath(_event.id));
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(
-          router: router,
-          auth: _TestAuth(),
-          registrations: _RegistrationRepo(),
-          textScale: 1.5,
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Confirm registration'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Confirm registration'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('09 review progress animates to the completed step', (
-    tester,
-  ) async {
+  testWidgets('09 review displays current profile and submits through the repository', (tester) async {
     await setPhoneSize(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          currentUserProvider.overrideWith((ref) => _user),
-          eventDetailProvider.overrideWith((ref, id) async => _event),
-          registrationTicketProvider.overrideWith((ref, key) async => null),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: RegistrationScreen(eventId: _event.id),
-        ),
-      ),
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final repo = _RegistrationRepo();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.text('Review registration'), findsOneWidget);
+    expect(find.text('First Attendee'), findsOneWidget);
+    expect(find.text('Example University'), findsOneWidget);
+    expect(find.text('Computing'), findsOneWidget);
+    await tester.ensureVisible(find.text('Confirm registration'));
+    await tester.tap(find.text('Confirm registration'));
+    await tester.pumpAndSettle();
+    expect(repo.registrations, 1);
+    expect(find.text('Success destination'), findsOneWidget);
+  });
+
+  testWidgets('09 review remains scrollable on a compact screen with large text', (tester) async {
+    await setPhoneSize(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: _RegistrationRepo(),
+      textScale: 1.5,
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Confirm registration'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
+    expect(find.text('Confirm registration'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('09 review progress animates to the completed step', (tester) async {
+    await setPhoneSize(tester);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentUserProvider.overrideWith((ref) => _user),
+        eventDetailProvider.overrideWith((ref, id) async => _event),
+        registrationTicketProvider.overrideWith((ref, key) async => null),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: RegistrationScreen(eventId: _event.id),
+      ),
+    ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final progress = find.byKey(const ValueKey('registration-progress-1'));
@@ -595,16 +491,11 @@ void main() {
     final router = _router(AppRoutes.registerEventPath(_event.id));
     final repo = _RegistrationRepo()..existing = _ticket;
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: _TestAuth(), registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
     await tester.pumpAndSettle();
     expect(find.text("You're already registered"), findsOneWidget);
     expect(find.textContaining('Your ticket is ready.'), findsOneWidget);
-    expect(
-      tester.widget<TargetOrbit>(find.byType(TargetOrbit)).highlighted,
-      isTrue,
-    );
+    expect(tester.widget<TargetOrbit>(find.byType(TargetOrbit)).highlighted, isTrue);
     await tester.ensureVisible(find.text('View my ticket'));
     await tester.tap(find.text('View my ticket'));
     await tester.pumpAndSettle();
@@ -612,80 +503,54 @@ void main() {
     expect(repo.registrations, 0);
   });
 
-  testWidgets(
-    '10 opens the ticket detail even when the bounded ticket list is empty',
-    (tester) async {
-      await setPhoneSize(tester);
-      final router = _router(
-        AppRoutes.registerEventPath(_event.id),
-        realTicketDetail: true,
-      );
-      final repo = _RegistrationRepo()
-        ..existing = _ticket
-        ..detail = _ticket;
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(router: router, auth: _TestAuth(), registrations: repo),
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('View my ticket'));
-      await tester.tap(find.text('View my ticket'));
-      await tester.pumpAndSettle();
-      expect(find.byType(QrTicketView), findsOneWidget);
-      expect(find.text('Ticket not found.'), findsNothing);
-      expect(repo.detailLookups, [(ticketId: _ticket.id, userId: _user.id)]);
-      expect(repo.registrations, 0);
-    },
-  );
-
-  testWidgets(
-    'ticket detail hides the previous account while a new lookup loads',
-    (tester) async {
-      await setPhoneSize(tester);
-      final router = _router(
-        AppRoutes.ticketDetailPath(_ticket.id),
-        realTicketDetail: true,
-      );
-      final auth = _TestAuth();
-      final repo = _RegistrationRepo()
-        ..detail = _ticket
-        ..secondUserDetail = Completer<Ticket?>();
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(router: router, auth: auth, registrations: repo),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(QrTicketView), findsOneWidget);
-      auth.changeUser(_secondUser);
-      await tester.pump();
-      expect(find.byType(QrTicketView), findsNothing);
-      expect(find.text('Loading ticket…'), findsOneWidget);
-      repo.secondUserDetail!.complete(null);
-      await tester.pumpAndSettle();
-      expect(find.text('Ticket not found.'), findsOneWidget);
-      expect(find.byType(QrTicketView), findsNothing);
-      expect(repo.detailLookups.last, (
-        ticketId: _ticket.id,
-        userId: _secondUser.id,
-      ));
-    },
-  );
-
-  testWidgets('ticket detail retries an individual lookup after an error', (
-    tester,
-  ) async {
+  testWidgets('10 opens the ticket detail even when the bounded ticket list is empty', (tester) async {
     await setPhoneSize(tester);
-    final router = _router(
-      AppRoutes.ticketDetailPath(_ticket.id),
-      realTicketDetail: true,
-    );
+    final router = _router(AppRoutes.registerEventPath(_event.id), realTicketDetail: true);
+    final repo = _RegistrationRepo()
+      ..existing = _ticket
+      ..detail = _ticket;
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View my ticket'));
+    await tester.tap(find.text('View my ticket'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrTicketView), findsOneWidget);
+    expect(find.text('Ticket not found.'), findsNothing);
+    expect(repo.detailLookups, [(ticketId: _ticket.id, userId: _user.id)]);
+    expect(repo.registrations, 0);
+  });
+
+  testWidgets('ticket detail hides the previous account while a new lookup loads', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.ticketDetailPath(_ticket.id), realTicketDetail: true);
+    final auth = _TestAuth();
+    final repo = _RegistrationRepo()
+      ..detail = _ticket
+      ..secondUserDetail = Completer<Ticket?>();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: auth, registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrTicketView), findsOneWidget);
+    auth.changeUser(_secondUser);
+    await tester.pump();
+    expect(find.byType(QrTicketView), findsNothing);
+    expect(find.text('Loading ticket…'), findsOneWidget);
+    repo.secondUserDetail!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Ticket not found.'), findsOneWidget);
+    expect(find.byType(QrTicketView), findsNothing);
+    expect(repo.detailLookups.last, (ticketId: _ticket.id, userId: _secondUser.id));
+  });
+
+  testWidgets('ticket detail retries an individual lookup after an error', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.ticketDetailPath(_ticket.id), realTicketDetail: true);
     final repo = _RegistrationRepo()
       ..detail = _ticket
       ..failDetailLookup = true;
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: _TestAuth(), registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
     await tester.pumpAndSettle();
     expect(find.text('Try again'), findsOneWidget);
     expect(find.byType(QrTicketView), findsNothing);
@@ -696,22 +561,18 @@ void main() {
     expect(repo.detailLookups.length, 2);
   });
 
-  testWidgets('10 keeps ticket navigation reachable with large text', (
-    tester,
-  ) async {
+  testWidgets('10 keeps ticket navigation reachable with large text', (tester) async {
     await setPhoneSize(tester);
     tester.view.physicalSize = const Size(320, 640);
     final router = _router(AppRoutes.registerEventPath(_event.id));
     final repo = _RegistrationRepo()..existing = _ticket;
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(
-        router: router,
-        auth: _TestAuth(),
-        registrations: repo,
-        textScale: 1.5,
-      ),
-    );
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: repo,
+      textScale: 1.5,
+    ));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('View my ticket'),
@@ -724,9 +585,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('10 does not describe an invalidated ticket as ready', (
-    tester,
-  ) async {
+  testWidgets('10 does not describe an invalidated ticket as ready', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.registerEventPath(_event.id));
     final repo = _RegistrationRepo()
@@ -738,21 +597,14 @@ void main() {
         status: TicketStatus.invalidated,
       );
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: _TestAuth(), registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
     await tester.pumpAndSettle();
     expect(find.textContaining('no longer valid for entry'), findsOneWidget);
     expect(find.textContaining('Your ticket is ready'), findsNothing);
-    expect(
-      tester.widget<TargetOrbit>(find.byType(TargetOrbit)).highlighted,
-      isFalse,
-    );
+    expect(tester.widget<TargetOrbit>(find.byType(TargetOrbit)).highlighted, isFalse);
   });
 
-  testWidgets('account switch does not show the previous user ticket', (
-    tester,
-  ) async {
+  testWidgets('account switch does not show the previous user ticket', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.registerEventPath(_event.id));
     final auth = _TestAuth();
@@ -760,9 +612,7 @@ void main() {
       ..existing = _ticket
       ..secondUserTicket = Completer<Ticket?>();
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      _app(router: router, auth: auth, registrations: repo),
-    );
+    await tester.pumpWidget(_app(router: router, auth: auth, registrations: repo));
     await tester.pumpAndSettle();
     expect(find.text("You're already registered"), findsOneWidget);
     auth.changeUser(_secondUser);
@@ -774,56 +624,35 @@ void main() {
     expect(find.text('First Attendee'), findsNothing);
   });
 
-  testWidgets('06–07 expose named search actions and 48px touch targets', (
-    tester,
-  ) async {
+  testWidgets('06–07 expose named search actions and 48px touch targets', (tester) async {
     await setPhoneSize(tester);
     final semantics = tester.ensureSemantics();
     try {
       final router = _router(AppRoutes.search);
       addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(
-          router: router,
-          auth: _TestAuth(),
-          registrations: _RegistrationRepo(),
-        ),
-      );
+      await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
       await tester.pumpAndSettle();
 
       final chip = find.widgetWithText(EPChip, 'Technology');
       expect(tester.getSize(chip).shortestSide, greaterThanOrEqualTo(48));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      final discover = tester
-          .getSemantics(find.text('Discover'))
-          .getSemanticsData();
+      final discover = tester.getSemantics(find.text('Discover')).getSemanticsData();
       expect(discover.hasFlag(ui.SemanticsFlag.isSelected), isTrue);
 
       await tester.enterText(find.byType(TextField), 'quantum');
       await tester.pump(const Duration(milliseconds: 301));
       await tester.pumpAndSettle();
-      final field = tester
-          .getSemantics(find.byType(TextField))
-          .getSemanticsData();
+      final field = tester.getSemantics(find.byType(TextField)).getSemanticsData();
       expect(field.hasFlag(ui.SemanticsFlag.isTextField), isTrue);
       expect('${field.label} ${field.hint}', contains('Search'));
-      final clear = tester
-          .getSemantics(find.byTooltip('Clear search'))
-          .getSemanticsData();
+      final clear = tester.getSemantics(find.byTooltip('Clear search')).getSemanticsData();
       expect('${clear.label} ${clear.tooltip}', contains('Clear search'));
       expect(clear.hasAction(ui.SemanticsAction.tap), isTrue);
-      final browse = tester
-          .getSemantics(find.text('Browse all events'))
-          .getSemanticsData();
+      final browse = tester.getSemantics(find.text('Browse all events')).getSemanticsData();
       expect(browse.label, contains('Browse all events'));
       expect(browse.hasAction(ui.SemanticsAction.tap), isTrue);
-      expect(
-        tester
-            .getSize(find.widgetWithText(EPPrimaryButton, 'Browse all events'))
-            .shortestSide,
-        greaterThanOrEqualTo(48),
-      );
+      expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'Browse all events')).shortestSide, greaterThanOrEqualTo(48));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     } finally {
@@ -831,35 +660,18 @@ void main() {
     }
   });
 
-  testWidgets('08 announces the closed action without a tap action', (
-    tester,
-  ) async {
+  testWidgets('08 announces the closed action without a tap action', (tester) async {
     await setPhoneSize(tester);
     final semantics = tester.ensureSemantics();
     try {
       final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
       addTearDown(router.dispose);
-      await tester.pumpWidget(
-        _app(
-          router: router,
-          auth: _TestAuth(),
-          registrations: _RegistrationRepo(),
-        ),
-      );
+      await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
       await tester.pumpAndSettle();
-      final action = tester
-          .getSemantics(find.text('Registration closed'))
-          .getSemanticsData();
+      final action = tester.getSemantics(find.text('Registration closed')).getSemanticsData();
       expect(action.label, contains('Registration closed'));
       expect(action.hasAction(ui.SemanticsAction.tap), isFalse);
-      expect(
-        tester
-            .getSize(
-              find.widgetWithText(EPPrimaryButton, 'Registration closed'),
-            )
-            .shortestSide,
-        greaterThanOrEqualTo(48),
-      );
+      expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'Registration closed')).shortestSide, greaterThanOrEqualTo(48));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     } finally {
@@ -867,109 +679,72 @@ void main() {
     }
   });
 
-  testWidgets(
-    '09 and 10 announce their primary actions and selected destination',
-    (tester) async {
-      await setPhoneSize(tester);
-      final semantics = tester.ensureSemantics();
-      try {
-        final router = _router(AppRoutes.registerEventPath(_event.id));
-        final repo = _RegistrationRepo();
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          _app(router: router, auth: _TestAuth(), registrations: repo),
-        );
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Confirm registration'));
-        await tester.pumpAndSettle();
-        final confirm = tester
-            .getSemantics(find.text('Confirm registration'))
-            .getSemanticsData();
-        expect(confirm.label, contains('Confirm registration'));
-        expect(confirm.hasAction(ui.SemanticsAction.tap), isTrue);
-        expect(
-          tester
-              .getSize(
-                find.widgetWithText(EPPrimaryButton, 'Confirm registration'),
-              )
-              .shortestSide,
-          greaterThanOrEqualTo(48),
-        );
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  testWidgets('09 and 10 announce their primary actions and selected destination', (tester) async {
+    await setPhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    try {
+      final router = _router(AppRoutes.registerEventPath(_event.id));
+      final repo = _RegistrationRepo();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Confirm registration'));
+      await tester.pumpAndSettle();
+      final confirm = tester.getSemantics(find.text('Confirm registration')).getSemanticsData();
+      expect(confirm.label, contains('Confirm registration'));
+      expect(confirm.hasAction(ui.SemanticsAction.tap), isTrue);
+      expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'Confirm registration')).shortestSide, greaterThanOrEqualTo(48));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-        repo.existing = _ticket;
-        final container = ProviderScope.containerOf(
-          tester.element(find.byType(RegistrationScreen)),
-        );
-        container.invalidate(
-          registrationTicketProvider((eventId: _event.id, userId: _user.id)),
-        );
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('View my ticket'));
-        await tester.pumpAndSettle();
-        final ticket = tester
-            .getSemantics(find.text('View my ticket'))
-            .getSemanticsData();
-        expect(ticket.label, contains('View my ticket'));
-        expect(ticket.hasAction(ui.SemanticsAction.tap), isTrue);
-        expect(
-          tester
-              .getSize(find.widgetWithText(EPPrimaryButton, 'View my ticket'))
-              .shortestSide,
-          greaterThanOrEqualTo(48),
-        );
-        final ticketsTab = tester
-            .getSemantics(find.text('Tickets'))
-            .getSemanticsData();
-        expect(ticketsTab.hasFlag(ui.SemanticsFlag.isSelected), isTrue);
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      } finally {
-        semantics.dispose();
-      }
-    },
-  );
+      repo.existing = _ticket;
+      final container = ProviderScope.containerOf(tester.element(find.byType(RegistrationScreen)));
+      container.invalidate(registrationTicketProvider((eventId: _event.id, userId: _user.id)));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('View my ticket'));
+      await tester.pumpAndSettle();
+      final ticket = tester.getSemantics(find.text('View my ticket')).getSemanticsData();
+      expect(ticket.label, contains('View my ticket'));
+      expect(ticket.hasAction(ui.SemanticsAction.tap), isTrue);
+      expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'View my ticket')).shortestSide, greaterThanOrEqualTo(48));
+      final ticketsTab = tester.getSemantics(find.text('Tickets')).getSemanticsData();
+      expect(ticketsTab.hasFlag(ui.SemanticsFlag.isSelected), isTrue);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+    }
+  });
 
-  testWidgets(
-    'staggered content moves into place and reduced motion is immediate',
-    (tester) async {
-      Widget reveal(bool reduced) => MaterialApp(
-        home: MediaQuery(
-          data: MediaQueryData(disableAnimations: reduced),
-          child: const Scaffold(
-            body: Center(
-              child: TargetReveal(index: 2, child: Text('Animated content')),
-            ),
-          ),
+  testWidgets('staggered content moves into place and reduced motion is immediate', (tester) async {
+    Widget reveal(bool reduced) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: const Scaffold(
+          body: Center(child: TargetReveal(index: 2, child: Text('Animated content'))),
         ),
-      );
-      await tester.pumpWidget(reveal(false));
-      final initial = tester.getTopLeft(find.text('Animated content')).dy;
-      await tester.pump(const Duration(milliseconds: 350));
-      final middle = tester.getTopLeft(find.text('Animated content')).dy;
-      await tester.pump(const Duration(seconds: 1));
-      final end = tester.getTopLeft(find.text('Animated content')).dy;
-      expect(initial, greaterThan(middle));
-      expect(middle, greaterThan(end));
-      await tester.pumpWidget(reveal(true));
-      await tester.pump();
-      expect(
-        tester.getTopLeft(find.text('Animated content')).dy,
-        closeTo(end, 0.01),
-      );
-      expect(tester.hasRunningAnimations, isFalse);
-    },
-  );
+      ),
+    );
+    await tester.pumpWidget(reveal(false));
+    final initial = tester.getTopLeft(find.text('Animated content')).dy;
+    await tester.pump(const Duration(milliseconds: 350));
+    final middle = tester.getTopLeft(find.text('Animated content')).dy;
+    await tester.pump(const Duration(seconds: 1));
+    final end = tester.getTopLeft(find.text('Animated content')).dy;
+    expect(initial, greaterThan(middle));
+    expect(middle, greaterThan(end));
+    await tester.pumpWidget(reveal(true));
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Animated content')).dy, closeTo(end, 0.01));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
 
   testWidgets('08 capacity ring draws to the real full value', (tester) async {
     await setPhoneSize(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: EventFullScreen(event: _fullEvent),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: EventFullScreen(event: _fullEvent),
+    ));
     await tester.pump(const Duration(milliseconds: 500));
     final ring = find.byType(CircularProgressIndicator);
     final middle = tester.widget<CircularProgressIndicator>(ring).value!;
@@ -980,20 +755,12 @@ void main() {
     expect(end, closeTo(1, 0.001));
   });
 
-  testWidgets('orbit pauses on lifecycle changes and respects reduced motion', (
-    tester,
-  ) async {
-    addTearDown(
-      () => tester.binding.handleAppLifecycleStateChanged(
-        AppLifecycleState.resumed,
-      ),
-    );
+  testWidgets('orbit pauses on lifecycle changes and respects reduced motion', (tester) async {
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     Widget orbit(bool reduced) => MaterialApp(
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: reduced),
-        child: const Scaffold(
-          body: Center(child: TargetOrbit(icon: Icons.check)),
-        ),
+        child: const Scaffold(body: Center(child: TargetOrbit(icon: Icons.check))),
       ),
     );
     await tester.pumpWidget(orbit(false));
