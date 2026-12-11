@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:eventpulse/core/services/connectivity_service.dart';
@@ -621,6 +622,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Second Attendee'), findsOneWidget);
     expect(find.text('First Attendee'), findsNothing);
+  });
+
+  testWidgets('06–07 expose named search actions and 48px touch targets', (tester) async {
+    await setPhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    final router = _router(AppRoutes.search);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+
+    final chip = find.widgetWithText(EPChip, 'Technology');
+    expect(tester.getSize(chip).shortestSide, greaterThanOrEqualTo(48));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    final discover = tester.getSemantics(find.text('Discover')).getSemanticsData();
+    expect(discover.hasFlag(ui.SemanticsFlag.isSelected), isTrue);
+
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    final field = tester.getSemantics(find.byType(TextField)).getSemanticsData();
+    expect(field.hasFlag(ui.SemanticsFlag.isTextField), isTrue);
+    expect('${field.label} ${field.hint}', contains('Search'));
+    final clear = tester.getSemantics(find.byTooltip('Clear search')).getSemanticsData();
+    expect(clear.label, contains('Clear search'));
+    expect(clear.hasAction(ui.SemanticsAction.tap), isTrue);
+    final browse = tester.getSemantics(find.text('Browse all events')).getSemanticsData();
+    expect(browse.label, contains('Browse all events'));
+    expect(browse.hasAction(ui.SemanticsAction.tap), isTrue);
+    expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'Browse all events')).shortestSide, greaterThanOrEqualTo(48));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
+  testWidgets('08 announces the closed action without a tap action', (tester) async {
+    await setPhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    final action = tester.getSemantics(find.text('Registration closed')).getSemanticsData();
+    expect(action.label, contains('Registration closed'));
+    expect(action.hasAction(ui.SemanticsAction.tap), isFalse);
+    expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'Registration closed')).shortestSide, greaterThanOrEqualTo(48));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  });
+
+  testWidgets('09 and 10 announce their primary actions and selected destination', (tester) async {
+    await setPhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final repo = _RegistrationRepo();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Confirm registration'));
+    await tester.pumpAndSettle();
+    final confirm = tester.getSemantics(find.text('Confirm registration')).getSemanticsData();
+    expect(confirm.label, contains('Confirm registration'));
+    expect(confirm.hasAction(ui.SemanticsAction.tap), isTrue);
+    expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'Confirm registration')).shortestSide, greaterThanOrEqualTo(48));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    repo.existing = _ticket;
+    final container = ProviderScope.containerOf(tester.element(find.byType(RegistrationScreen)));
+    container.invalidate(registrationTicketProvider((eventId: _event.id, userId: _user.id)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View my ticket'));
+    await tester.pumpAndSettle();
+    final ticket = tester.getSemantics(find.text('View my ticket')).getSemanticsData();
+    expect(ticket.label, contains('View my ticket'));
+    expect(ticket.hasAction(ui.SemanticsAction.tap), isTrue);
+    expect(tester.getSize(find.widgetWithText(EPPrimaryButton, 'View my ticket')).shortestSide, greaterThanOrEqualTo(48));
+    final ticketsTab = tester.getSemantics(find.text('Tickets')).getSemanticsData();
+    expect(ticketsTab.hasFlag(ui.SemanticsFlag.isSelected), isTrue);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 
   testWidgets('staggered content moves into place and reduced motion is immediate', (tester) async {
