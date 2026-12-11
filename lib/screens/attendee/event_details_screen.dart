@@ -20,6 +20,7 @@ import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
 import '../../widgets/common/poster_image.dart';
 import '../../widgets/ep/ep.dart';
+import 'event_full_screen.dart';
 
 /// Batch 1 event details with live event, registration and ticket data.
 class EventDetailsScreen extends ConsumerWidget {
@@ -58,6 +59,13 @@ class EventDetailsScreen extends ConsumerWidget {
             event.isApproved && !event.isFull && event.isUpcoming;
         final canManage =
             user?.id == event.organizerId || user?.role == UserRole.admin;
+        // A current ticket takes priority over the full-event presentation.
+        // Wait for ticket data before choosing this state so an existing
+        // attendee is never presented with a disabled ticket action.
+        if (event.isApproved && event.isUpcoming && event.isFull &&
+            tickets.hasValue && currentTicket == null && !canManage) {
+          return EventFullScreen(event: event);
+        }
         final progress = event.capacity <= 0
             ? 0.0
             : (event.registrationCount / event.capacity)
@@ -400,7 +408,7 @@ class EventDetailsScreen extends ConsumerWidget {
                     Expanded(
                       child: EPPrimaryButton(
                         label: currentTicket != null
-                            ? 'View ticket'
+                            ? 'My registration'
                             : canRegister
                             ? 'Register'
                             : event.isFull
@@ -411,7 +419,7 @@ class EventDetailsScreen extends ConsumerWidget {
                             : null,
                         onPressed: currentTicket != null
                             ? () => context.push(
-                                AppRoutes.ticketDetailPath(currentTicket.id),
+                                AppRoutes.registerEventPath(event.id),
                               )
                             : canRegister
                             ? () => context.push(

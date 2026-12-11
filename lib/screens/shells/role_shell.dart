@@ -18,29 +18,6 @@ import '../volunteer/volunteer_events_screen.dart';
 class RoleShell extends ConsumerWidget {
   const RoleShell({super.key});
 
-  static const _items = <EPBottomNavItem>[
-    EPBottomNavItem(
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
-      label: 'Discover',
-    ),
-    EPBottomNavItem(
-      icon: Icons.confirmation_number_outlined,
-      selectedIcon: Icons.confirmation_number_rounded,
-      label: 'Tickets',
-    ),
-    EPBottomNavItem(
-      icon: Icons.notifications_none_rounded,
-      selectedIcon: Icons.notifications_rounded,
-      label: 'Notifications',
-    ),
-    EPBottomNavItem(
-      icon: Icons.person_outline_rounded,
-      selectedIcon: Icons.person_rounded,
-      label: 'Profile',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(authProvider).role ?? UserRole.attendee;
@@ -70,7 +47,7 @@ class RoleShell extends ConsumerWidget {
         ),
       ),
       bottomNavigationBar: EPBottomNav(
-        items: _items,
+        items: epMainNavItems,
         // Role dashboards are reached from Profile; keep that tab selected
         // rather than leaving the shared dock without an active destination.
         currentIndex: index < 0 ? 3 : index,

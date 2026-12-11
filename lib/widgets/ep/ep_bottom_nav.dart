@@ -4,6 +4,30 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 
+/// The shared four destinations used by the shell and pushed attendee states.
+const epMainNavItems = <EPBottomNavItem>[
+  EPBottomNavItem(
+    icon: Icons.home_outlined,
+    selectedIcon: Icons.home_rounded,
+    label: 'Discover',
+  ),
+  EPBottomNavItem(
+    icon: Icons.confirmation_number_outlined,
+    selectedIcon: Icons.confirmation_number_rounded,
+    label: 'Tickets',
+  ),
+  EPBottomNavItem(
+    icon: Icons.notifications_none_rounded,
+    selectedIcon: Icons.notifications_rounded,
+    label: 'Notifications',
+  ),
+  EPBottomNavItem(
+    icon: Icons.person_outline_rounded,
+    selectedIcon: Icons.person_rounded,
+    label: 'Profile',
+  ),
+];
+
 /// The single EventPulse bottom dock. Its appearance is shared across roles;
 /// the active tab is the only selected-state difference.
 class EPBottomNav extends StatelessWidget {

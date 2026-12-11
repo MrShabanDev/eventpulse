@@ -16,6 +16,7 @@ import '../screens/attendee/feedback_screen.dart';
 import '../screens/attendee/registration_screen.dart';
 import '../screens/attendee/registration_success_screen.dart';
 import '../screens/attendee/report_event_screen.dart';
+import '../screens/attendee/search_screen.dart';
 import '../screens/attendee/ticket_detail_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/confirm_email_screen.dart';
@@ -49,6 +50,33 @@ import 'app_routes.dart';
 /// is never treated as access control (Section 2.6).
 class AppRouter {
   AppRouter._();
+
+  static CustomTransitionPage<void> _targetPage(
+    BuildContext context,
+    GoRouterState state,
+    Widget child,
+  ) {
+    final reduced = MediaQuery.of(context).disableAnimations;
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: reduced ? Duration.zero : const Duration(milliseconds: 380),
+      reverseTransitionDuration: reduced ? Duration.zero : const Duration(milliseconds: 260),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+        return FadeTransition(
+          opacity: eased,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.035),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 
   static GoRouter create({
     required bool Function() isAuthenticated,
@@ -158,6 +186,11 @@ class AppRouter {
           builder: (context, state) => const RoleShell(),
         ),
         GoRoute(
+          path: AppRoutes.search,
+          pageBuilder: (context, state) =>
+              _targetPage(context, state, const SearchScreen()),
+        ),
+        GoRoute(
           path: AppRoutes.eventDetails,
           builder: (context, state) => EventDetailsScreen(
             eventId: state.pathParameters['id']!,
@@ -165,8 +198,10 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.registerEvent,
-          builder: (context, state) => RegistrationScreen(
-            eventId: state.pathParameters['id']!,
+          pageBuilder: (context, state) => _targetPage(
+            context,
+            state,
+            RegistrationScreen(eventId: state.pathParameters['id']!),
           ),
         ),
         GoRoute(

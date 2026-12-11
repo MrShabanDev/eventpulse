@@ -101,6 +101,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String>(searchQueryProvider, (previous, next) {
+      if (_searchController.text != next) {
+        _searchController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+      }
+    });
     final user = ref.watch(currentUserProvider);
     final events = ref.watch(approvedEventsProvider);
     final categories = ref.watch(categoriesProvider);
@@ -194,6 +202,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: EPSearchField(
                           controller: _searchController,
                           onChanged: _search,
+                          readOnly: true,
+                          onTap: () => context.push(AppRoutes.search),
                         ),
                       ),
                       const SizedBox(width: 10),

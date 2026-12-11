@@ -113,6 +113,15 @@ final myTicketsProvider = FutureProvider.autoDispose<List<Ticket>>((ref) async {
   return ref.watch(registrationRepositoryProvider).myTickets(user.id);
 });
 
+/// A registration state is keyed by both event and user so an account switch
+/// cannot expose the previous account's cached ticket.
+final registrationTicketProvider = FutureProvider.autoDispose.family<
+    Ticket?, ({String eventId, String userId})>((ref, key) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null || user.id != key.userId) return null;
+  return ref.watch(registrationRepositoryProvider).existingTicket(key.eventId, key.userId);
+});
+
 final notificationsProvider = StreamProvider.autoDispose<List<AppNotification>>((ref) {
   final user = ref.watch(currentUserProvider);
   if (user == null) return Stream.value(const []);

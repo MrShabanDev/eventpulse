@@ -1,0 +1,371 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:eventpulse/core/services/connectivity_service.dart';
+import 'package:eventpulse/core/theme/app_theme.dart';
+import 'package:eventpulse/models/app_event.dart';
+import 'package:eventpulse/models/category.dart';
+import 'package:eventpulse/models/enums.dart';
+import 'package:eventpulse/models/ticket.dart';
+import 'package:eventpulse/models/user_profile.dart';
+import 'package:eventpulse/providers/auth_provider.dart';
+import 'package:eventpulse/providers/data_providers.dart';
+import 'package:eventpulse/repositories/auth_repository.dart';
+import 'package:eventpulse/repositories/registration_repository.dart';
+import 'package:eventpulse/routing/app_routes.dart';
+import 'package:eventpulse/screens/attendee/event_details_screen.dart';
+import 'package:eventpulse/screens/attendee/registration_screen.dart';
+import 'package:eventpulse/screens/attendee/search_screen.dart';
+import 'package:eventpulse/screens/attendee/widgets/premium_target_widgets.dart';
+import 'package:eventpulse/widgets/ep/ep.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+const _user = UserProfile(
+  id: 'user-1',
+  email: 'one@example.test',
+  fullName: 'First Attendee',
+  phone: '12345',
+  university: 'Example University',
+  department: 'Computing',
+  role: UserRole.attendee,
+  status: AccountStatus.active,
+);
+const _secondUser = UserProfile(
+  id: 'user-2',
+  email: 'two@example.test',
+  fullName: 'Second Attendee',
+  phone: '67890',
+  role: UserRole.attendee,
+  status: AccountStatus.active,
+);
+
+class _TestAuth extends AuthNotifier {
+  _TestAuth() : super(AuthRepository()) {
+    state = const AuthState(profile: _user);
+  }
+
+  void changeUser(UserProfile profile) => state = AuthState(profile: profile);
+}
+
+class _Online extends ConnectivityService {
+  _Online() : super(Connectivity());
+  @override
+  Future<bool> get isOnline async => true;
+}
+
+class _RegistrationRepo extends RegistrationRepository {
+  Ticket? existing;
+  Completer<Ticket?>? secondUserTicket;
+  int registrations = 0;
+
+  @override
+  Future<Ticket?> existingTicket(String eventId, String attendeeId) async {
+    if (attendeeId == _secondUser.id && secondUserTicket != null) {
+      return secondUserTicket!.future;
+    }
+    return existing;
+  }
+
+  @override
+  Future<Ticket> registerForEvent(String eventId) async {
+    registrations++;
+    return _ticket;
+  }
+}
+
+final _event = AppEvent(
+  id: 'event-1',
+  organizerId: 'organizer',
+  title: 'Tech Fest 2026',
+  description: 'A useful event description.',
+  categoryId: 'tech',
+  categoryName: 'Technology',
+  organizerName: 'Computer Science Society',
+  date: DateTime(2030, 12, 14),
+  startTime: DateTime(2030, 12, 14, 10),
+  endTime: DateTime(2030, 12, 14, 13),
+  venue: 'Main Auditorium',
+  capacity: 300,
+  registrationCount: 180,
+  status: EventStatus.approved,
+);
+final _fullEvent = AppEvent(
+  id: 'event-full',
+  organizerId: 'organizer',
+  title: 'Full Tech Fest',
+  description: 'A useful event description.',
+  categoryId: 'tech',
+  categoryName: 'Technology',
+  organizerName: 'Computer Science Society',
+  date: DateTime(2030, 12, 14),
+  startTime: DateTime(2030, 12, 14, 10),
+  endTime: DateTime(2030, 12, 14, 13),
+  venue: 'Main Auditorium',
+  capacity: 300,
+  registrationCount: 300,
+  status: EventStatus.approved,
+);
+const _ticket = Ticket(
+  id: 'ticket-1',
+  registrationId: 'registration-1',
+  eventId: 'event-1',
+  ticketCode: 'opaque-ticket-code',
+  status: TicketStatus.valid,
+);
+const _categories = [
+  Category(id: 'tech', name: 'Technology'),
+  Category(id: 'career', name: 'Career'),
+];
+
+GoRouter _router(String initial) => GoRouter(
+  initialLocation: initial,
+  routes: [
+    GoRoute(path: AppRoutes.home, builder: (_, __) => const Scaffold(body: Text('Home destination'))),
+    GoRoute(path: AppRoutes.search, builder: (_, __) => const SearchScreen(autofocus: false)),
+    GoRoute(
+      path: AppRoutes.eventDetails,
+      builder: (_, state) => EventDetailsScreen(eventId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: AppRoutes.registerEvent,
+      builder: (_, state) => RegistrationScreen(eventId: state.pathParameters['id']!),
+    ),
+    GoRoute(path: AppRoutes.ticketDetail, builder: (_, __) => const Scaffold(body: Text('Ticket destination'))),
+    GoRoute(path: AppRoutes.registrationSuccess, builder: (_, __) => const Scaffold(body: Text('Success destination'))),
+  ],
+);
+
+Widget _app({
+  required GoRouter router,
+  required _TestAuth auth,
+  required _RegistrationRepo registrations,
+}) => ProviderScope(
+  overrides: [
+    authProvider.overrideWith((ref) => auth),
+    registrationRepositoryProvider.overrideWithValue(registrations),
+    connectivityServiceProvider.overrideWithValue(_Online()),
+    categoriesProvider.overrideWith((ref) async => _categories),
+    approvedEventsProvider.overrideWith((ref) async {
+      final query = ref.watch(searchQueryProvider).toLowerCase();
+      final category = ref.watch(selectedCategoryProvider);
+      return [_event].where((event) {
+        final matchesQuery = query.isEmpty ||
+            event.title.toLowerCase().contains(query) ||
+            event.venue.toLowerCase().contains(query);
+        return matchesQuery && (category == null || event.categoryId == category);
+      }).toList();
+    }),
+    eventDetailProvider.overrideWith((ref, id) async => id == _fullEvent.id ? _fullEvent : _event),
+    myTicketsProvider.overrideWith((ref) async => const []),
+  ],
+  child: MaterialApp.router(
+    theme: AppTheme.light,
+    routerConfig: router,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child!,
+    ),
+  ),
+);
+
+void main() {
+  Future<void> setPhoneSize(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+  }
+
+  testWidgets('06 search filters real provider data and opens an event', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.search);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Tech');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 event found'), findsOneWidget);
+    expect(find.text('Tech Fest 2026'), findsOneWidget);
+    await tester.tap(find.widgetWithText(EPChip, 'Technology'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EPChip>(find.widgetWithText(EPChip, 'Technology')).selected, isTrue);
+    await tester.tap(find.text('Tech Fest 2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('About this event'), findsOneWidget);
+  });
+
+  testWidgets('07 empty search clears and suggested categories are functional', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.search);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    expect(find.text('No events match'), findsOneWidget);
+    expect(find.textContaining('0 events found'), findsOneWidget);
+    await tester.ensureVisible(find.text('Clear search').last);
+    await tester.tap(find.text('Clear search').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tech Fest 2026'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(EPChip, 'Technology'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tech Fest 2026'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+  });
+
+  testWidgets('07 browse all returns to Discover', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.search);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Browse all events'));
+    await tester.tap(find.text('Browse all events'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home destination'), findsOneWidget);
+  });
+
+  testWidgets('08 full event shows a disabled registration action', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    expect(find.text('Full Tech Fest'), findsOneWidget);
+    expect(find.text('0 spots left'), findsOneWidget);
+    expect(find.text('300 of 300 registered'), findsOneWidget);
+    final action = tester.widget<EPPrimaryButton>(find.widgetWithText(EPPrimaryButton, 'Registration closed'));
+    expect(action.onPressed, isNull);
+  });
+
+  testWidgets('09 review displays current profile and submits through the repository', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final repo = _RegistrationRepo();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.text('Review registration'), findsOneWidget);
+    expect(find.text('First Attendee'), findsOneWidget);
+    expect(find.text('Example University'), findsOneWidget);
+    expect(find.text('Computing'), findsOneWidget);
+    await tester.ensureVisible(find.text('Confirm registration'));
+    await tester.tap(find.text('Confirm registration'));
+    await tester.pumpAndSettle();
+    expect(repo.registrations, 1);
+    expect(find.text('Success destination'), findsOneWidget);
+  });
+
+  testWidgets('10 existing registration opens its own ticket', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final repo = _RegistrationRepo()..existing = _ticket;
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.text("You're already registered"), findsOneWidget);
+    expect(find.textContaining('Your ticket is ready.'), findsOneWidget);
+    await tester.ensureVisible(find.text('View my ticket'));
+    await tester.tap(find.text('View my ticket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ticket destination'), findsOneWidget);
+    expect(repo.registrations, 0);
+  });
+
+  testWidgets('10 does not describe an invalidated ticket as ready', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final repo = _RegistrationRepo()
+      ..existing = const Ticket(
+        id: 'invalid-ticket',
+        registrationId: 'registration-1',
+        eventId: 'event-1',
+        ticketCode: 'opaque-ticket-code',
+        status: TicketStatus.invalidated,
+      );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no longer valid for entry'), findsOneWidget);
+    expect(find.textContaining('Your ticket is ready'), findsNothing);
+  });
+
+  testWidgets('account switch does not show the previous user ticket', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final auth = _TestAuth();
+    final repo = _RegistrationRepo()
+      ..existing = _ticket
+      ..secondUserTicket = Completer<Ticket?>();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: auth, registrations: repo));
+    await tester.pumpAndSettle();
+    expect(find.text("You're already registered"), findsOneWidget);
+    auth.changeUser(_secondUser);
+    await tester.pump();
+    expect(find.text("You're already registered"), findsNothing);
+    repo.secondUserTicket!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Second Attendee'), findsOneWidget);
+    expect(find.text('First Attendee'), findsNothing);
+  });
+
+  testWidgets('staggered content moves into place and reduced motion is immediate', (tester) async {
+    Widget reveal(bool reduced) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: const Scaffold(
+          body: Center(child: TargetReveal(index: 2, child: Text('Animated content'))),
+        ),
+      ),
+    );
+    await tester.pumpWidget(reveal(false));
+    final initial = tester.getTopLeft(find.text('Animated content')).dy;
+    await tester.pump(const Duration(milliseconds: 350));
+    final middle = tester.getTopLeft(find.text('Animated content')).dy;
+    await tester.pump(const Duration(seconds: 1));
+    final end = tester.getTopLeft(find.text('Animated content')).dy;
+    expect(initial, greaterThan(middle));
+    expect(middle, greaterThan(end));
+    await tester.pumpWidget(reveal(true));
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Animated content')).dy, closeTo(end, 0.01));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('orbit pauses on lifecycle changes and respects reduced motion', (tester) async {
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    Widget orbit(bool reduced) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: const Scaffold(body: Center(child: TargetOrbit(icon: Icons.check))),
+      ),
+    );
+    await tester.pumpWidget(orbit(false));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(orbit(true));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+}

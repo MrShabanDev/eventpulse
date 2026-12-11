@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/app_config.dart';
+import '../core/utils/event_search_filter.dart';
 import '../models/app_event.dart';
 import '../models/category.dart';
 import '../models/enums.dart';
@@ -28,10 +29,7 @@ class EventRepository extends BaseRepository {
       query = query.eq('category_id', categoryId);
     }
     if (search != null && search.trim().isNotEmpty) {
-      final q = search.trim();
-      query = query.or(
-        'title.ilike.%$q%,description.ilike.%$q%,venue.ilike.%$q%',
-      );
+      query = query.or(eventSearchFilter(search));
     }
     final rows = await query.order('event_date', ascending: true).limit(100);
     return rows.map(AppEvent.fromJson).toList();

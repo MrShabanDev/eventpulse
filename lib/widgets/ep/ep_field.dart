@@ -100,12 +100,18 @@ class EPSearchField extends StatelessWidget {
     this.hint = 'Search events, venues',
     this.onChanged,
     this.onSubmitted,
+    this.onTap,
+    this.readOnly = false,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
   final String hint;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onTap;
+  final bool readOnly;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +119,9 @@ class EPSearchField extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
+      onTap: onTap,
+      readOnly: readOnly,
+      autofocus: autofocus,
       style: AppTextStyles.body,
       decoration: InputDecoration(
         hintText: hint,

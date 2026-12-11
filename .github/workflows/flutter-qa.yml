@@ -282,6 +282,51 @@ jobs:
           path: build/design-captures/*.png
           if-no-files-found: error
           retention-days: 14
+      - name: Render the five target states at 3x resolution
+        shell: bash
+        run: |
+          set +e
+          flutter test --no-pub --reporter expanded tool/target_visual_capture_test.dart 2>&1 | tee /tmp/target-visual-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PYLOG'
+          from pathlib import Path
+          import re
+          text = Path('/tmp/target-visual-test.log').read_text(errors='replace')
+          matches = list(re.finditer(r'EXCEPTION CAUGHT|Expected:|\[E\]', text))
+          for match in matches[:8]:
+              excerpt = text[max(0, match.start()-250):match.start()+2200]
+              print('::error::' + excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          PYLOG
+          fi
+          exit "$status"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: target-06-10-visual-samples
+          path: build/target-captures/*.png
+          if-no-files-found: error
+          retention-days: 14
+      # Temporary, synthetic-only thumbnail transport for manual visual review.
+      - name: Prepare target review thumbnails
+        run: |
+          python3 -m pip install --user Pillow==11.3.0
+          python3 tool/export_target_visual_notices.py prepare
+      - name: Export target thumbnail chunks 00-09
+        run: python3 tool/export_target_visual_notices.py emit 0 10
+      - name: Export target thumbnail chunks 10-19
+        run: python3 tool/export_target_visual_notices.py emit 10 20
+      - name: Export target thumbnail chunks 20-29
+        run: python3 tool/export_target_visual_notices.py emit 20 30
+      - name: Export target thumbnail chunks 30-39
+        run: python3 tool/export_target_visual_notices.py emit 30 40
+      - name: Export target thumbnail chunks 40-49
+        run: python3 tool/export_target_visual_notices.py emit 40 50
+      - name: Export target thumbnail chunks 50-59
+        run: python3 tool/export_target_visual_notices.py emit 50 60
+      - name: Export target thumbnail chunks 60-69
+        run: python3 tool/export_target_visual_notices.py emit 60 70
+      - name: Export target thumbnail chunks 70-79
+        run: python3 tool/export_target_visual_notices.py emit 70 80
       - name: Decode the synthetic ticket QR independently
         run: |
           python3 -m pip install --user Pillow==11.3.0 zxing-cpp==2.3.0

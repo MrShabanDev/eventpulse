@@ -13,6 +13,7 @@ class AppRoutes {
   static const String resetPassword = '/reset-password';
 
   static const String home = '/home';
+  static const String search = '/search';
   static const String eventDetails = '/event/:id';
   static const String registerEvent = '/register-event/:id';
   static const String registrationSuccess = '/registration-success/:id';

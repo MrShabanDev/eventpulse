@@ -21,6 +21,7 @@ import 'package:eventpulse/screens/admin/admin_seat_requests_screen.dart';
 import 'package:eventpulse/screens/attendee/registration_screen.dart';
 import 'package:eventpulse/screens/organizer/create_event_screen.dart';
 import 'package:eventpulse/widgets/common/app_button.dart';
+import 'package:eventpulse/widgets/ep/ep_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +66,8 @@ class _PendingConnectivity extends ConnectivityService {
 class _PendingRegistrationRepository extends RegistrationRepository {
   final result = Completer<Ticket>();
   int calls = 0;
+  @override
+  Future<Ticket?> existingTicket(String eventId, String attendeeId) async => null;
   @override
   Future<Ticket> registerForEvent(String eventId) { calls++; return result.future; }
 }
@@ -189,7 +192,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(_registrationApp(connectivity, repo, router));
     await tester.pumpAndSettle();
-    final confirm = find.widgetWithText(AppButton, 'Confirm registration');
+    final confirm = find.widgetWithText(EPPrimaryButton, 'Confirm registration');
     await tester.ensureVisible(confirm);
     await tester.pumpAndSettle();
     await tester.tap(confirm);
@@ -213,7 +216,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(_registrationApp(connectivity, repo, router));
     await tester.pumpAndSettle();
-    final confirm = find.widgetWithText(AppButton, 'Confirm registration');
+    final confirm = find.widgetWithText(EPPrimaryButton, 'Confirm registration');
     await tester.ensureVisible(confirm);
     await tester.pumpAndSettle();
     await tester.tap(confirm);
