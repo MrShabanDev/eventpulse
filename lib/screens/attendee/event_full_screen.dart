@@ -13,6 +13,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/result.dart';
 import '../../models/app_event.dart';
 import '../../routing/app_routes.dart';
+import '../../widgets/common/poster_image.dart';
 import '../../widgets/ep/ep.dart';
 import 'widgets/premium_target_widgets.dart';
 import 'widgets/target_navigation.dart';
@@ -260,6 +261,14 @@ class EventFullScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                                const SizedBox(height: 24),
+                                TargetReveal(
+                                  index: 6,
+                                  child: _FullEventDetails(
+                                    event: event,
+                                    onCalendar: () => _calendar(context),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -311,6 +320,58 @@ class EventFullScreen extends StatelessWidget {
   }
 }
 
+/// Preserve the ordinary event details below the full-capacity summary.
+class _FullEventDetails extends StatelessWidget {
+  const _FullEventDetails({required this.event, required this.onCalendar});
+
+  final AppEvent event;
+  final VoidCallback onCalendar;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget detail(String label, String value) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppTextStyles.label),
+          const SizedBox(height: 2),
+          Text(value, style: AppTextStyles.bodyMedium),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('About this event', style: AppTextStyles.h2),
+        if (event.description.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(event.description, style: AppTextStyles.body),
+        ],
+        detail('Date', Formatters.date(event.date)),
+        detail(
+          'Time',
+          '${Formatters.time(event.startTime)} – ${Formatters.time(event.endTime)}',
+        ),
+        detail('Venue', event.venue),
+        if (event.categoryName?.trim().isNotEmpty == true)
+          detail('Category', event.categoryName!),
+        if (event.contactEmail?.trim().isNotEmpty == true)
+          detail('Contact email', event.contactEmail!),
+        if (event.contactPhone?.trim().isNotEmpty == true)
+          detail('Contact phone', event.contactPhone!),
+        const SizedBox(height: 24),
+        EPOutlineButton(
+          label: 'Add to calendar',
+          icon: Icons.calendar_month_outlined,
+          onPressed: onCalendar,
+        ),
+      ],
+    );
+  }
+}
+
 class _FullHero extends StatelessWidget {
   const _FullHero({
     required this.event,
@@ -334,6 +395,24 @@ class _FullHero extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (event.posterUrl?.trim().isNotEmpty == true) ...[
+            PosterImage(
+              url: event.posterUrl,
+              height: 250 + MediaQuery.of(context).padding.top,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.deepTeal.withOpacity(0.55),
+                    AppColors.abyss.withOpacity(0.84),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const IgnorePointer(child: CustomPaint(painter: _CrowdPainter())),
           Center(
             child: TargetReveal(

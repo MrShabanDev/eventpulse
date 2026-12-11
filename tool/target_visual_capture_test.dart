@@ -44,7 +44,7 @@ class _PreviewAuth extends AuthNotifier {
 
 AppEvent _event({
   String id = 'sample-event',
-  String title = 'Tech Fest 2026',
+  String title = 'Tech Fest 2030',
   String venue = 'Main Auditorium',
   String category = 'Technology',
   int day = 14,
@@ -70,8 +70,19 @@ final _normalEvent = _event();
 final _fullEvent = _event(id: 'full-event', registered: 300);
 final _results = [
   _normalEvent,
-  _event(id: 'event-2', title: 'Tech Coding Marathon', venue: 'CS Lab 3', category: 'Workshop', day: 20),
-  _event(id: 'event-3', title: 'Robotics Tech Talk', venue: 'Block B Hall', day: 22),
+  _event(
+    id: 'event-2',
+    title: 'Tech Coding Marathon',
+    venue: 'CS Lab 3',
+    category: 'Workshop',
+    day: 20,
+  ),
+  _event(
+    id: 'event-3',
+    title: 'Robotics Tech Talk',
+    venue: 'Block B Hall',
+    day: 22,
+  ),
 ];
 const _categories = [
   Category(id: 'Technology', name: 'Technology'),
@@ -87,24 +98,36 @@ const _ticket = Ticket(
 );
 const _captureKey = Key('target-visual-capture');
 
-Widget _sample(Widget screen, {String query = '', bool empty = false, bool existing = false}) => ProviderScope(
+Widget _sample(
+  Widget screen, {
+  String query = '',
+  bool empty = false,
+  bool existing = false,
+}) => ProviderScope(
   overrides: [
     authProvider.overrideWith((ref) => _PreviewAuth()),
     searchQueryProvider.overrideWith((ref) => query),
     approvedEventsProvider.overrideWith((ref) async {
       if (empty) return [];
       final search = ref.watch(searchQueryProvider).toLowerCase().trim();
-      return _results.where((event) =>
-        search.isEmpty ||
-        event.title.toLowerCase().contains(search) ||
-        event.description.toLowerCase().contains(search) ||
-        event.venue.toLowerCase().contains(search)
-      ).toList();
+      return _results
+          .where(
+            (event) =>
+                search.isEmpty ||
+                event.title.toLowerCase().contains(search) ||
+                event.description.toLowerCase().contains(search) ||
+                event.venue.toLowerCase().contains(search),
+          )
+          .toList();
     }),
     categoriesProvider.overrideWith((ref) async => _categories),
-    eventDetailProvider.overrideWith((ref, id) async => id == 'full-event' ? _fullEvent : _normalEvent),
+    eventDetailProvider.overrideWith(
+      (ref, id) async => id == 'full-event' ? _fullEvent : _normalEvent,
+    ),
     myTicketsProvider.overrideWith((ref) async => const []),
-    registrationTicketProvider.overrideWith((ref, key) async => existing ? _ticket : null),
+    registrationTicketProvider.overrideWith(
+      (ref, key) async => existing ? _ticket : null,
+    ),
   ],
   child: RepaintBoundary(
     key: _captureKey,
@@ -118,7 +141,9 @@ Widget _sample(Widget screen, {String query = '', bool empty = false, bool exist
           disableAnimations: true,
         ),
         child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+          decoration: const BoxDecoration(
+            gradient: AppColors.backgroundGradient,
+          ),
           child: child!,
         ),
       ),
@@ -142,7 +167,9 @@ Future<void> _capture(
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(_sample(screen, query: query, empty: empty, existing: existing));
+    await tester.pumpWidget(
+      _sample(screen, query: query, empty: empty, existing: existing),
+    );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     // A rendered PNG alone does not prove the intended state is visible.
@@ -153,8 +180,11 @@ Future<void> _capture(
         expect(find.text('No events match'), findsOneWidget);
       case '08-event-full':
         expect(find.byType(EventFullScreen), findsOneWidget);
-        expect(find.text('Tech Fest 2026'), findsOneWidget);
-        final closed = find.widgetWithText(EPPrimaryButton, 'Registration closed');
+        expect(find.text('Tech Fest 2030'), findsOneWidget);
+        final closed = find.widgetWithText(
+          EPPrimaryButton,
+          'Registration closed',
+        );
         expect(closed, findsOneWidget);
         expect(tester.getSize(closed).height, lessThan(120));
       case '09-registration-review':
@@ -166,13 +196,17 @@ Future<void> _capture(
       default:
         throw StateError('Unknown capture: $name');
     }
-    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_captureKey));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(_captureKey),
+    );
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       final directory = Directory('build/target-captures');
       await directory.create(recursive: true);
-      await File('${directory.path}/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
+      await File(
+        '${directory.path}/$name.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
     });
   } finally {
@@ -183,25 +217,56 @@ Future<void> _capture(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    final font = FontLoader('DMSans')..addFont(rootBundle.load('assets/fonts/DMSans-Variable.ttf'));
-    final icons = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    final font = FontLoader('DMSans')
+      ..addFont(rootBundle.load('assets/fonts/DMSans-Variable.ttf'));
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await font.load();
     await icons.load();
   });
 
-  testWidgets('06 search', (tester) => _capture(
-    tester, '06-search', const SearchScreen(autofocus: false), query: 'tech',
-  ));
-  testWidgets('07 no results', (tester) => _capture(
-    tester, '07-no-results', const SearchScreen(autofocus: false), query: 'quantum', empty: true,
-  ));
-  testWidgets('08 event full', (tester) => _capture(
-    tester, '08-event-full', const EventDetailsScreen(eventId: 'full-event'),
-  ));
-  testWidgets('09 registration review', (tester) => _capture(
-    tester, '09-registration-review', const RegistrationScreen(eventId: 'sample-event'),
-  ));
-  testWidgets('10 already registered', (tester) => _capture(
-    tester, '10-already-registered', const RegistrationScreen(eventId: 'sample-event'), existing: true,
-  ));
+  testWidgets(
+    '06 search',
+    (tester) => _capture(
+      tester,
+      '06-search',
+      const SearchScreen(autofocus: false),
+      query: 'tech',
+    ),
+  );
+  testWidgets(
+    '07 no results',
+    (tester) => _capture(
+      tester,
+      '07-no-results',
+      const SearchScreen(autofocus: false),
+      query: 'quantum',
+      empty: true,
+    ),
+  );
+  testWidgets(
+    '08 event full',
+    (tester) => _capture(
+      tester,
+      '08-event-full',
+      const EventDetailsScreen(eventId: 'full-event'),
+    ),
+  );
+  testWidgets(
+    '09 registration review',
+    (tester) => _capture(
+      tester,
+      '09-registration-review',
+      const RegistrationScreen(eventId: 'sample-event'),
+    ),
+  );
+  testWidgets(
+    '10 already registered',
+    (tester) => _capture(
+      tester,
+      '10-already-registered',
+      const RegistrationScreen(eventId: 'sample-event'),
+      existing: true,
+    ),
+  );
 }

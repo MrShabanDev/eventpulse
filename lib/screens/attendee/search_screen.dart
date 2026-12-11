@@ -199,18 +199,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ),
                               const SizedBox(height: 18),
                               for (var i = 0; i < values.length; i++) ...[
-                                TargetReveal(
-                                  key: ValueKey('search-event-${values[i].id}'),
-                                  index: i + 3,
-                                  fromRight: true,
-                                  child: _SearchEventCard(
-                                    event: values[i],
-                                    query: query,
-                                    onTap: () => context.push(
-                                      AppRoutes.eventDetailsPath(values[i].id),
-                                    ),
-                                  ),
-                                ),
+                                _resultCard(context, values[i], query, i),
                                 const SizedBox(height: 10),
                               ],
                             ],
@@ -231,6 +220,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               currentIndex: 0,
               onTap: (index) => targetMainNavigation(context, ref, index),
             ),
+    );
+  }
+
+  Widget _resultCard(
+    BuildContext context,
+    AppEvent event,
+    String query,
+    int index,
+  ) {
+    final card = _SearchEventCard(
+      event: event,
+      query: query,
+      onTap: () => context.push(AppRoutes.eventDetailsPath(event.id)),
+    );
+    // Only the initially visible results need entrance controllers. The
+    // repository may return up to 100 cards; off-screen rows stay still.
+    if (index >= 6) return card;
+    return TargetReveal(
+      key: ValueKey('search-event-${event.id}'),
+      index: index + 3,
+      fromRight: true,
+      child: card,
     );
   }
 
@@ -312,7 +323,10 @@ class _SearchEventCard extends StatelessWidget {
                 if (category != null && category.isNotEmpty) ...[
                   const SizedBox(height: 7),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.accentSoft,
                       borderRadius: BorderRadius.circular(99),
@@ -341,8 +355,11 @@ class _SearchEventCard extends StatelessWidget {
   TextSpan _highlight(String title, String query) {
     final match = query.isEmpty
         ? null
-        : RegExp(RegExp.escape(query), caseSensitive: false, unicode: true)
-              .firstMatch(title);
+        : RegExp(
+            RegExp.escape(query),
+            caseSensitive: false,
+            unicode: true,
+          ).firstMatch(title);
     if (match == null) {
       return TextSpan(text: title, style: AppTextStyles.title);
     }

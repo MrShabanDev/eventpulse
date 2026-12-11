@@ -18,6 +18,7 @@ import 'package:eventpulse/screens/attendee/event_full_screen.dart';
 import 'package:eventpulse/screens/attendee/registration_screen.dart';
 import 'package:eventpulse/screens/attendee/search_screen.dart';
 import 'package:eventpulse/screens/attendee/widgets/premium_target_widgets.dart';
+import 'package:eventpulse/widgets/common/poster_image.dart';
 import 'package:eventpulse/widgets/ep/ep.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,7 +83,7 @@ class _RegistrationRepo extends RegistrationRepository {
 final _event = AppEvent(
   id: 'event-1',
   organizerId: 'organizer',
-  title: 'Tech Fest 2026',
+  title: 'Tech Fest 2030',
   description: 'A useful event description.',
   categoryId: 'tech',
   categoryName: 'Technology',
@@ -145,6 +146,7 @@ Widget _app({
   required GoRouter router,
   required _TestAuth auth,
   required _RegistrationRepo registrations,
+  double textScale = 1,
 }) => ProviderScope(
   overrides: [
     authProvider.overrideWith((ref) => auth),
@@ -168,7 +170,10 @@ Widget _app({
     theme: AppTheme.light,
     routerConfig: router,
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations: true,
+        textScaler: TextScaler.linear(textScale),
+      ),
       child: child!,
     ),
   ),
@@ -192,11 +197,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 301));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 event found'), findsOneWidget);
-    expect(find.text('Tech Fest 2026'), findsOneWidget);
+    expect(find.text('Tech Fest 2030'), findsOneWidget);
     await tester.tap(find.widgetWithText(EPChip, 'Technology'));
     await tester.pumpAndSettle();
     expect(tester.widget<EPChip>(find.widgetWithText(EPChip, 'Technology')).selected, isTrue);
-    await tester.tap(find.text('Tech Fest 2026'));
+    await tester.tap(find.text('Tech Fest 2030'));
     await tester.pumpAndSettle();
     expect(find.text('About this event'), findsOneWidget);
   });
@@ -215,13 +220,13 @@ void main() {
     await tester.ensureVisible(find.text('Clear search').last);
     await tester.tap(find.text('Clear search').last);
     await tester.pumpAndSettle();
-    expect(find.text('Tech Fest 2026'), findsOneWidget);
+    expect(find.text('Tech Fest 2030'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'quantum');
     await tester.pump(const Duration(milliseconds: 301));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(EPChip, 'Technology'));
     await tester.pumpAndSettle();
-    expect(find.text('Tech Fest 2026'), findsOneWidget);
+    expect(find.text('Tech Fest 2030'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });
 
@@ -258,6 +263,22 @@ void main() {
     // The sticky action must not grow to fill the page and hide its content.
     expect(tester.getSize(actionFinder).height, lessThan(120));
     expect(tester.getSize(find.byType(EventFullScreen)).height, 844);
+    await tester.ensureVisible(find.text('About this event'));
+    await tester.pumpAndSettle();
+    expect(find.text('A useful event description.'), findsOneWidget);
+    expect(find.text('Main Auditorium'), findsOneWidget);
+    expect(find.text('Add to calendar'), findsOneWidget);
+  });
+
+  testWidgets('08 retains the event poster when one is supplied', (tester) async {
+    await setPhoneSize(tester);
+    const poster = 'https://example.test/poster.jpg';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: EventFullScreen(event: _fullEvent.copyWith(posterUrl: poster)),
+    ));
+    expect(tester.widget<PosterImage>(find.byType(PosterImage)).url, poster);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('08 keeps an existing registration accessible even when full', (tester) async {
@@ -323,6 +344,19 @@ void main() {
     expect(find.byType(EventFullScreen), findsOneWidget);
   });
 
+  testWidgets('08 a direct registration link to a full event stays closed', (tester) async {
+    await setPhoneSize(tester);
+    final router = _router(AppRoutes.registerEventPath(_fullEvent.id));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(router: router, auth: _TestAuth(), registrations: _RegistrationRepo()));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventFullScreen), findsOneWidget);
+    expect(find.text('Review registration'), findsNothing);
+    expect(tester.widget<EPPrimaryButton>(
+      find.widgetWithText(EPPrimaryButton, 'Registration closed'),
+    ).onPressed, isNull);
+  });
+
   testWidgets('09 review displays current profile and submits through the repository', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.registerEventPath(_event.id));
@@ -339,6 +373,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.registrations, 1);
     expect(find.text('Success destination'), findsOneWidget);
+  });
+
+  testWidgets('09 review remains scrollable on a compact screen with large text', (tester) async {
+    await setPhoneSize(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: _RegistrationRepo(),
+      textScale: 1.5,
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Confirm registration'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Confirm registration'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('09 review progress animates to the completed step', (tester) async {

@@ -94,6 +94,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open target'));
     await tester.pump();
+    // GoRouter schedules the pushed page on the following frame.
+    await tester.pump(const Duration(milliseconds: 1));
   }
 
   for (final target in <({String name, String pattern, String destination})>[

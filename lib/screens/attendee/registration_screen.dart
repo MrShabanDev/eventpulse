@@ -14,6 +14,7 @@ import '../../providers/data_providers.dart';
 import '../../routing/app_routes.dart';
 import '../../widgets/ep/ep.dart';
 import 'already_registered_screen.dart';
+import 'event_full_screen.dart';
 import 'widgets/premium_target_widgets.dart';
 import 'widgets/target_navigation.dart';
 
@@ -79,6 +80,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         );
         return;
       }
+      // Capacity or event status may have changed since the review loaded.
+      ref.invalidate(eventDetailProvider(eventId));
       context.showError(ErrorMessages.friendly(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -126,9 +129,24 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   targetBack(context, AppRoutes.eventDetailsPath(event.id)),
             ),
           ),
-          data: (ticket) => ticket != null
-              ? AlreadyRegisteredScreen(event: event, ticket: ticket)
-              : _review(context, event, user),
+          data: (ticket) {
+            if (ticket != null) {
+              return AlreadyRegisteredScreen(event: event, ticket: ticket);
+            }
+            if (event.isApproved && event.isUpcoming && event.isFull) {
+              return EventFullScreen(event: event);
+            }
+            if (!event.isApproved || !event.isUpcoming) {
+              return _statusScaffold(
+                EPErrorState(
+                  message: 'Registration is closed for this event.',
+                  onBack: () =>
+                      targetBack(context, AppRoutes.eventDetailsPath(event.id)),
+                ),
+              );
+            }
+            return _review(context, event, user);
+          },
         );
       },
     );
