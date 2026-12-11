@@ -248,6 +248,9 @@ jobs:
           exit "$status"
 
   visual-samples:
+    # Temporary, scoped permission for lossless synthetic review transport.
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -306,21 +309,12 @@ jobs:
           path: build/target-captures/*.png
           if-no-files-found: error
           retention-days: 14
-      # Temporary, synthetic-only full-resolution review transport for manual visual review.
-      - name: Prepare full-resolution target review images
-        run: |
-          python3 -m pip install --user Pillow==11.3.0
-          python3 tool/export_target_visual_notices.py prepare
-      - name: Export target image chunks 00-09
-        run: python3 tool/export_target_visual_notices.py emit 0 10
-      - name: Export target image chunks 10-19
-        run: python3 tool/export_target_visual_notices.py emit 10 20
-      - name: Export target image chunks 20-29
-        run: python3 tool/export_target_visual_notices.py emit 20 30
-      - name: Export target image chunks 30-39
-        run: python3 tool/export_target_visual_notices.py emit 30 40
-      - name: Export target image chunks 40-49
-        run: python3 tool/export_target_visual_notices.py emit 40 50
+      # Temporary transport is limited to this work branch and synthetic data.
+      - name: Export lossless target renders for review
+        if: github.event_name == 'push' && github.ref == 'refs/heads/arena/e29f28a3-eventpulse'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tool/export_target_visual_blob.py
       - name: Decode the synthetic ticket QR independently
         run: |
           python3 -m pip install --user Pillow==11.3.0 zxing-cpp==2.3.0
