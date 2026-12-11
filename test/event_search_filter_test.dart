@@ -10,7 +10,7 @@ void main() {
   });
 
   test('reserved characters remain inside the quoted search value', () {
-    const quoted = r'"%event, (room) \"A\" \\ north%"';
+    const quoted = r'"%event, (room) \"A\" \\\\ north%"';
     expect(
       eventSearchFilter('event, (room) "A" \\ north'),
       'title.ilike.$quoted,description.ilike.$quoted,venue.ilike.$quoted',

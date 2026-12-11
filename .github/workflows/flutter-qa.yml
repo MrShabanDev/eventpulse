@@ -185,6 +185,89 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f test/database/security_test.sql
           psql -v ON_ERROR_STOP=1 -f test/database/delivery_claim_test.sql
 
+  postgrest-integration:
+    # A disposable local stack exercises the real Dart repositories and RLS;
+    # it does not contact a hosted Supabase project or use real credentials.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: eventpulse_rest_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d eventpulse_rest_fixture"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: eventpulse_rest_fixture
+      # Deliberately public and used only for disposable synthetic JWTs.
+      EP_FIXTURE_JWT_SECRET: eventpulse-local-fixture-only-jwt-signing-key
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+      - name: Create isolated PostgREST fixture
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            psql -v ON_ERROR_STOP=1 -f test/database/supabase_stub.sql &&
+            psql -v ON_ERROR_STOP=1 -f supabase/schema.sql &&
+            psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000001_upgrade_early_security.sql &&
+            psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000002_privacy_and_event_integrity.sql &&
+            psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208000003_scanner_receipts.sql &&
+            psql -v ON_ERROR_STOP=1 -f test/database/postgrest_fixture.sql
+          } > /tmp/rest-fixture.log 2>&1 || {
+            tail -n 30 /tmp/rest-fixture.log | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done
+            exit 1
+          }
+      - name: Exercise repository queries, RLS, registration and scanning
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f eventpulse-rest-fixture >/dev/null 2>&1 || true' EXIT
+          docker run -d --rm --network host --name eventpulse-rest-fixture \
+            -e PGRST_DB_URI='postgres://postgres:postgres@127.0.0.1:5432/eventpulse_rest_fixture' \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3000 \
+            -e PGRST_JWT_SECRET="$EP_FIXTURE_JWT_SECRET" \
+            postgrest/postgrest:v12.2.3 > /tmp/rest-container-id
+          set +e
+          python3 test/database/run_postgrest_integration.py 2>&1 | tee /tmp/rest-integration.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PYLOG'
+          from pathlib import Path
+          import re
+          text = Path('/tmp/rest-integration.log').read_text(errors='replace')
+          matches = list(re.finditer(r'EXCEPTION CAUGHT|Expected:|\[E\]|PostgrestException|Traceback|Error:', text))
+          positions = [match.start() for match in matches[:8]] or [max(0, len(text) - 3500)]
+          for position in positions:
+              excerpt = text[max(0, position - 300):position + 2500]
+              print('::error::' + excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          PYLOG
+            docker logs eventpulse-rest-fixture 2>&1 | tail -n 30 | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$status"
+
   edge-function-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
