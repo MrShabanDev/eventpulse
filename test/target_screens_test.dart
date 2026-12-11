@@ -230,6 +230,31 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });
 
+  testWidgets('06 and 07 remain usable at 320 pixels with large text', (tester) async {
+    await setPhoneSize(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    final router = _router(AppRoutes.search);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: _RegistrationRepo(),
+      textScale: 1.5,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Tech Fest 2030'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'quantum');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Browse all events'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('No events match'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('07 browse all returns to Discover', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.search);
@@ -268,6 +293,25 @@ void main() {
     expect(find.text('A useful event description.'), findsOneWidget);
     expect(find.text('Main Auditorium'), findsOneWidget);
     expect(find.text('Add to calendar'), findsOneWidget);
+  });
+
+  testWidgets('08 keeps its disabled action visible on a compact screen', (tester) async {
+    await setPhoneSize(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    final router = _router(AppRoutes.eventDetailsPath(_fullEvent.id));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: _RegistrationRepo(),
+      textScale: 1.5,
+    ));
+    await tester.pumpAndSettle();
+    final action = find.widgetWithText(EPPrimaryButton, 'Registration closed');
+    expect(action, findsOneWidget);
+    expect(tester.getBottomRight(action).dy, lessThanOrEqualTo(640));
+    expect(tester.widget<EPPrimaryButton>(action).onPressed, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('08 retains the event poster when one is supplied', (tester) async {
@@ -435,6 +479,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ticket destination'), findsOneWidget);
     expect(repo.registrations, 0);
+  });
+
+  testWidgets('10 keeps ticket navigation reachable with large text', (tester) async {
+    await setPhoneSize(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    final router = _router(AppRoutes.registerEventPath(_event.id));
+    final repo = _RegistrationRepo()..existing = _ticket;
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_app(
+      router: router,
+      auth: _TestAuth(),
+      registrations: repo,
+      textScale: 1.5,
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('View my ticket'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('View my ticket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ticket destination'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('10 does not describe an invalidated ticket as ready', (tester) async {

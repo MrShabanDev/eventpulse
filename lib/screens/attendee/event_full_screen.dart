@@ -261,7 +261,10 @@ class EventFullScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 24),
+                                // Keep the full-state summary uncluttered on
+                                // the initial viewport; the original event
+                                // details remain available by scrolling.
+                                const SizedBox(height: 80),
                                 TargetReveal(
                                   index: 6,
                                   child: _FullEventDetails(

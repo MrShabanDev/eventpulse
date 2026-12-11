@@ -236,7 +236,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                 const SizedBox(height: 3),
                                 Text(
                                   user.emailEnabled
-                                      ? 'Email confirmation is sent when enabled and the service is available.'
+                                      ? 'A confirmation email may be sent when the service is available.'
                                       : 'Email confirmations are disabled in your settings.',
                                   style: AppTextStyles.caption,
                                 ),
