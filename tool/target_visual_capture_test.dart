@@ -15,8 +15,10 @@ import 'package:eventpulse/providers/auth_provider.dart';
 import 'package:eventpulse/providers/data_providers.dart';
 import 'package:eventpulse/repositories/auth_repository.dart';
 import 'package:eventpulse/screens/attendee/event_details_screen.dart';
+import 'package:eventpulse/screens/attendee/event_full_screen.dart';
 import 'package:eventpulse/screens/attendee/registration_screen.dart';
 import 'package:eventpulse/screens/attendee/search_screen.dart';
+import 'package:eventpulse/widgets/ep/ep.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -68,7 +70,7 @@ final _normalEvent = _event();
 final _fullEvent = _event(id: 'full-event', registered: 300);
 final _results = [
   _normalEvent,
-  _event(id: 'event-2', title: 'Coding Marathon', venue: 'CS Lab 3', category: 'Workshop', day: 20),
+  _event(id: 'event-2', title: 'Tech Coding Marathon', venue: 'CS Lab 3', category: 'Workshop', day: 20),
   _event(id: 'event-3', title: 'Robotics Tech Talk', venue: 'Block B Hall', day: 22),
 ];
 const _categories = [
@@ -89,7 +91,16 @@ Widget _sample(Widget screen, {String query = '', bool empty = false, bool exist
   overrides: [
     authProvider.overrideWith((ref) => _PreviewAuth()),
     searchQueryProvider.overrideWith((ref) => query),
-    approvedEventsProvider.overrideWith((ref) async => empty ? [] : _results),
+    approvedEventsProvider.overrideWith((ref) async {
+      if (empty) return [];
+      final search = ref.watch(searchQueryProvider).toLowerCase().trim();
+      return _results.where((event) =>
+        search.isEmpty ||
+        event.title.toLowerCase().contains(search) ||
+        event.description.toLowerCase().contains(search) ||
+        event.venue.toLowerCase().contains(search)
+      ).toList();
+    }),
     categoriesProvider.overrideWith((ref) async => _categories),
     eventDetailProvider.overrideWith((ref, id) async => id == 'full-event' ? _fullEvent : _normalEvent),
     myTicketsProvider.overrideWith((ref) async => const []),
@@ -134,6 +145,27 @@ Future<void> _capture(
     await tester.pumpWidget(_sample(screen, query: query, empty: empty, existing: existing));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // A rendered PNG alone does not prove the intended state is visible.
+    switch (name) {
+      case '06-search':
+        expect(find.textContaining('3 events found'), findsOneWidget);
+      case '07-no-results':
+        expect(find.text('No events match'), findsOneWidget);
+      case '08-event-full':
+        expect(find.byType(EventFullScreen), findsOneWidget);
+        expect(find.text('Tech Fest 2026'), findsOneWidget);
+        final closed = find.widgetWithText(EPPrimaryButton, 'Registration closed');
+        expect(closed, findsOneWidget);
+        expect(tester.getSize(closed).height, lessThan(120));
+      case '09-registration-review':
+        expect(find.text('Review registration'), findsOneWidget);
+        expect(find.text('Ayesha Malik'), findsOneWidget);
+      case '10-already-registered':
+        expect(find.text("You're already registered"), findsOneWidget);
+        expect(find.text('View my ticket'), findsOneWidget);
+      default:
+        throw StateError('Unknown capture: $name');
+    }
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_captureKey));
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 3);

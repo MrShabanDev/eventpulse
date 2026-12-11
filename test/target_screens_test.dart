@@ -14,6 +14,7 @@ import 'package:eventpulse/repositories/auth_repository.dart';
 import 'package:eventpulse/repositories/registration_repository.dart';
 import 'package:eventpulse/routing/app_routes.dart';
 import 'package:eventpulse/screens/attendee/event_details_screen.dart';
+import 'package:eventpulse/screens/attendee/event_full_screen.dart';
 import 'package:eventpulse/screens/attendee/registration_screen.dart';
 import 'package:eventpulse/screens/attendee/search_screen.dart';
 import 'package:eventpulse/screens/attendee/widgets/premium_target_widgets.dart';
@@ -246,8 +247,12 @@ void main() {
     expect(find.text('Full Tech Fest'), findsOneWidget);
     expect(find.text('0 spots left'), findsOneWidget);
     expect(find.text('300 of 300 registered'), findsOneWidget);
-    final action = tester.widget<EPPrimaryButton>(find.widgetWithText(EPPrimaryButton, 'Registration closed'));
+    final actionFinder = find.widgetWithText(EPPrimaryButton, 'Registration closed');
+    final action = tester.widget<EPPrimaryButton>(actionFinder);
     expect(action.onPressed, isNull);
+    // The sticky action must not grow to fill the page and hide its content.
+    expect(tester.getSize(actionFinder).height, lessThan(120));
+    expect(tester.getSize(find.byType(EventFullScreen)).height, 844);
   });
 
   testWidgets('09 review displays current profile and submits through the repository', (tester) async {

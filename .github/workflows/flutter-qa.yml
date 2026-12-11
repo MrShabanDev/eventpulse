@@ -306,27 +306,21 @@ jobs:
           path: build/target-captures/*.png
           if-no-files-found: error
           retention-days: 14
-      # Temporary, synthetic-only thumbnail transport for manual visual review.
-      - name: Prepare target review thumbnails
+      # Temporary, synthetic-only full-resolution review transport for manual visual review.
+      - name: Prepare full-resolution target review images
         run: |
           python3 -m pip install --user Pillow==11.3.0
           python3 tool/export_target_visual_notices.py prepare
-      - name: Export target thumbnail chunks 00-09
+      - name: Export target image chunks 00-09
         run: python3 tool/export_target_visual_notices.py emit 0 10
-      - name: Export target thumbnail chunks 10-19
+      - name: Export target image chunks 10-19
         run: python3 tool/export_target_visual_notices.py emit 10 20
-      - name: Export target thumbnail chunks 20-29
+      - name: Export target image chunks 20-29
         run: python3 tool/export_target_visual_notices.py emit 20 30
-      - name: Export target thumbnail chunks 30-39
+      - name: Export target image chunks 30-39
         run: python3 tool/export_target_visual_notices.py emit 30 40
-      - name: Export target thumbnail chunks 40-49
+      - name: Export target image chunks 40-49
         run: python3 tool/export_target_visual_notices.py emit 40 50
-      - name: Export target thumbnail chunks 50-59
-        run: python3 tool/export_target_visual_notices.py emit 50 60
-      - name: Export target thumbnail chunks 60-69
-        run: python3 tool/export_target_visual_notices.py emit 60 70
-      - name: Export target thumbnail chunks 70-79
-        run: python3 tool/export_target_visual_notices.py emit 70 80
       - name: Decode the synthetic ticket QR independently
         run: |
           python3 -m pip install --user Pillow==11.3.0 zxing-cpp==2.3.0

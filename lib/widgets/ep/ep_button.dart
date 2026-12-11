@@ -139,6 +139,10 @@ class _EPButtonState extends State<EPButton> {
                   ),
                   child: Center(
                     widthFactor: widget.fullWidth ? null : 1,
+                    // Shrink-wrap vertically when used in a bounded row (for
+                    // example a sticky action bar), while the surrounding
+                    // minHeight still preserves the touch target.
+                    heightFactor: 1,
                     child: label,
                   ),
                 ),

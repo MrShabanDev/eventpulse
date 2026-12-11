@@ -28,6 +28,31 @@ void main() {
     expect(count, 1);
   });
 
+  testWidgets('sticky button shrinks vertically and still supports large text', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.8)),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: const Center(child: Text('Event content')),
+        bottomNavigationBar: EPCtaBar(
+          child: Row(children: [
+            const Text('Free'),
+            const SizedBox(width: 12),
+            Expanded(child: EPPrimaryButton(label: 'Registration closed', onPressed: () {})),
+          ]),
+        ),
+      ),
+    ));
+    expect(find.text('Event content'), findsOneWidget);
+    final size = tester.getSize(find.byType(EPPrimaryButton));
+    expect(size.height, greaterThanOrEqualTo(48));
+    expect(size.height, lessThan(160));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('EP field handles multiline input and password visibility', (tester) async {
     final comment = TextEditingController();
     final password = TextEditingController();
