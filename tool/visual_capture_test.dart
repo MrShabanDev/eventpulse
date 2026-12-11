@@ -23,6 +23,7 @@ import 'package:eventpulse/screens/organizer/create_event_screen.dart';
 import 'package:eventpulse/screens/organizer/event_manage_screen.dart';
 import 'package:eventpulse/screens/shells/role_shell.dart';
 import 'package:eventpulse/screens/volunteer/scanner_screen.dart';
+import 'package:eventpulse/widgets/common/qr_ticket_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -99,6 +100,13 @@ Widget _sample(Widget screen, UserRole role) => ProviderScope(
     eventDetailProvider.overrideWith((ref, id) async => _event),
     categoriesProvider.overrideWith((ref) async => _categories),
     myTicketsProvider.overrideWith((ref) async => _tickets),
+    myTicketDetailProvider.overrideWith((ref, key) async {
+      if (key.userId != 'sample-user') return null;
+      for (final ticket in _tickets) {
+        if (ticket.id == key.ticketId) return ticket;
+      }
+      return null;
+    }),
     notificationsProvider.overrideWith((ref) => Stream.value(_notifications)),
     pendingReviewProvider.overrideWith((ref) async => List.filled(5, _event)),
     pendingSeatRequestsProvider.overrideWith((ref) async => _seatRequests),
@@ -142,6 +150,10 @@ Future<void> _capture(WidgetTester tester, String name, Widget screen, UserRole 
       await tester.pumpAndSettle();
     }
     expect(tester.takeException(), isNull);
+    if (name == '04-ticket') {
+      expect(find.byType(QrTicketView), findsOneWidget);
+      expect(find.text('Valid · Not checked in'), findsOneWidget);
+    }
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_captureKey));
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2);
