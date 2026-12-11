@@ -311,13 +311,20 @@ class _SearchEventCard extends StatelessWidget {
                 ),
                 if (category != null && category.isNotEmpty) ...[
                   const SizedBox(height: 7),
-                  Text(
-                    category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.teal,
-                      fontWeight: FontWeight.w700,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSoft,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.teal,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -347,7 +354,7 @@ class _SearchEventCard extends StatelessWidget {
           text: title.substring(match.start, match.end),
           style: const TextStyle(
             color: AppColors.teal,
-            backgroundColor: AppColors.paleMint,
+            fontWeight: FontWeight.w800,
           ),
         ),
         TextSpan(text: title.substring(match.end)),

@@ -38,7 +38,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final eventId = widget.eventId;
     final repository = ref.read(registrationRepositoryProvider);
     final connectivity = ref.read(connectivityServiceProvider);
-    bool stillCurrent() => mounted &&
+    bool stillCurrent() =>
+        mounted &&
         widget.eventId == eventId &&
         ref.read(currentUserProvider)?.id == userId;
 
@@ -57,7 +58,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       ref.invalidate(myTicketsProvider);
       ref.invalidate(myRegistrationsProvider);
       ref.invalidate(eventDetailProvider(eventId));
-      ref.invalidate(registrationTicketProvider((eventId: eventId, userId: userId)));
+      ref.invalidate(
+        registrationTicketProvider((eventId: eventId, userId: userId)),
+      );
       context.go(AppRoutes.registrationSuccessPath(ticket.eventId));
     } catch (error) {
       if (!stillCurrent()) return;
@@ -71,7 +74,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         ref.invalidate(myTicketsProvider);
         ref.invalidate(myRegistrationsProvider);
         ref.invalidate(eventDetailProvider(eventId));
-        ref.invalidate(registrationTicketProvider((eventId: eventId, userId: userId)));
+        ref.invalidate(
+          registrationTicketProvider((eventId: eventId, userId: userId)),
+        );
         return;
       }
       context.showError(ErrorMessages.friendly(error));
@@ -96,9 +101,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final ticketAsync = ref.watch(registrationTicketProvider(ticketKey));
 
     return eventAsync.when(
-      loading: () => _statusScaffold(
-        const EPSpinner(message: 'Loading event…'),
-      ),
+      loading: () =>
+          _statusScaffold(const EPSpinner(message: 'Loading event…')),
       error: (error, _) => _statusScaffold(
         EPErrorState(
           message: ErrorMessages.friendly(error),
@@ -116,11 +120,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           error: (error, _) => _statusScaffold(
             EPErrorState(
               message: ErrorMessages.friendly(error),
-              onRetry: () => ref.invalidate(registrationTicketProvider(ticketKey)),
-              onBack: () => targetBack(
-                context,
-                AppRoutes.eventDetailsPath(event.id),
-              ),
+              onRetry: () =>
+                  ref.invalidate(registrationTicketProvider(ticketKey)),
+              onBack: () =>
+                  targetBack(context, AppRoutes.eventDetailsPath(event.id)),
             ),
           ),
           data: (ticket) => ticket != null
@@ -165,28 +168,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  TargetReveal(
-                    index: 1,
-                    child: Semantics(
-                      label: 'Step 2 of 2',
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < 2; i++) ...[
-                            if (i > 0) const SizedBox(width: 6),
-                            Expanded(
-                              child: Container(
-                                height: 5,
-                                decoration: BoxDecoration(
-                                  gradient: AppColors.primaryGradient,
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+                  const TargetReveal(index: 1, child: _RegistrationProgress()),
                   const SizedBox(height: 16),
                   TargetReveal(
                     index: 2,
@@ -205,8 +187,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               value: fields[i].$2,
                             ),
                           ),
-                          if (i != fields.length - 1)
-                            const Divider(height: 1),
+                          if (i != fields.length - 1) const Divider(height: 1),
                         ],
                       ],
                     ),
@@ -221,13 +202,19 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.mail_outline_rounded, color: AppColors.teal),
+                          const Icon(
+                            Icons.mail_outline_rounded,
+                            color: AppColors.teal,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Free entry, no payment', style: AppTextStyles.label),
+                                Text(
+                                  'Free entry, no payment',
+                                  style: AppTextStyles.label,
+                                ),
                                 const SizedBox(height: 3),
                                 Text(
                                   user.emailEnabled
@@ -268,6 +255,60 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The visible subtitle already announces the step; the animated bars are
+/// decorative and finish immediately when reduced motion is requested.
+class _RegistrationProgress extends StatelessWidget {
+  const _RegistrationProgress();
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.of(context).disableAnimations;
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < 2; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: reduced ? 1.0 : 0.0, end: 1.0),
+                duration: reduced
+                    ? Duration.zero
+                    : Duration(milliseconds: 650 + i * 120),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) => Container(
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: AppColors.accentSoft,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      key: ValueKey('registration-progress-$i'),
+                      widthFactor: value,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: i == 0
+                              ? AppColors.primaryGradient
+                              : const LinearGradient(
+                                  colors: [AppColors.teal, AppColors.emerald],
+                                ),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

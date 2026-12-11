@@ -65,8 +65,10 @@ class AppRouter {
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
         return FadeTransition(
+          key: const ValueKey('target-route-fade'),
           opacity: eased,
           child: SlideTransition(
+            key: const ValueKey('target-route-slide'),
             position: Tween<Offset>(
               begin: const Offset(0, 0.035),
               end: Offset.zero,

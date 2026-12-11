@@ -252,6 +252,9 @@ void main() {
     final actionFinder = find.widgetWithText(EPPrimaryButton, 'Registration closed');
     final action = tester.widget<EPPrimaryButton>(actionFinder);
     expect(action.onPressed, isNull);
+    final foreground = action.disabledForegroundColor!.computeLuminance();
+    final background = action.disabledBackgroundColor!.computeLuminance();
+    expect((background + 0.05) / (foreground + 0.05), greaterThan(4.5));
     // The sticky action must not grow to fill the page and hide its content.
     expect(tester.getSize(actionFinder).height, lessThan(120));
     expect(tester.getSize(find.byType(EventFullScreen)).height, 844);
@@ -338,6 +341,30 @@ void main() {
     expect(find.text('Success destination'), findsOneWidget);
   });
 
+  testWidgets('09 review progress animates to the completed step', (tester) async {
+    await setPhoneSize(tester);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentUserProvider.overrideWith((ref) => _user),
+        eventDetailProvider.overrideWith((ref, id) async => _event),
+        registrationTicketProvider.overrideWith((ref, key) async => null),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: RegistrationScreen(eventId: _event.id),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final progress = find.byKey(const ValueKey('registration-progress-1'));
+    final middle = tester.widget<FractionallySizedBox>(progress).widthFactor!;
+    await tester.pump(const Duration(seconds: 1));
+    final end = tester.widget<FractionallySizedBox>(progress).widthFactor!;
+    expect(middle, greaterThan(0));
+    expect(middle, lessThan(1));
+    expect(end, closeTo(1, 0.001));
+  });
+
   testWidgets('10 existing registration opens its own ticket', (tester) async {
     await setPhoneSize(tester);
     final router = _router(AppRoutes.registerEventPath(_event.id));
@@ -347,6 +374,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("You're already registered"), findsOneWidget);
     expect(find.textContaining('Your ticket is ready.'), findsOneWidget);
+    expect(tester.widget<TargetOrbit>(find.byType(TargetOrbit)).highlighted, isTrue);
     await tester.ensureVisible(find.text('View my ticket'));
     await tester.tap(find.text('View my ticket'));
     await tester.pumpAndSettle();
@@ -370,6 +398,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('no longer valid for entry'), findsOneWidget);
     expect(find.textContaining('Your ticket is ready'), findsNothing);
+    expect(tester.widget<TargetOrbit>(find.byType(TargetOrbit)).highlighted, isFalse);
   });
 
   testWidgets('account switch does not show the previous user ticket', (tester) async {
@@ -413,6 +442,22 @@ void main() {
     await tester.pump();
     expect(tester.getTopLeft(find.text('Animated content')).dy, closeTo(end, 0.01));
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('08 capacity ring draws to the real full value', (tester) async {
+    await setPhoneSize(tester);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: EventFullScreen(event: _fullEvent),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    final ring = find.byType(CircularProgressIndicator);
+    final middle = tester.widget<CircularProgressIndicator>(ring).value!;
+    await tester.pump(const Duration(seconds: 2));
+    final end = tester.widget<CircularProgressIndicator>(ring).value!;
+    expect(middle, greaterThan(0));
+    expect(middle, lessThan(1));
+    expect(end, closeTo(1, 0.001));
   });
 
   testWidgets('orbit pauses on lifecycle changes and respects reduced motion', (tester) async {

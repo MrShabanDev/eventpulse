@@ -51,7 +51,10 @@ class EventFullScreen extends StatelessWidget {
     final progress = event.capacity <= 0
         ? 0.0
         : (event.registrationCount / event.capacity).clamp(0.0, 1.0).toDouble();
-    final remaining = event.seatsLeft.clamp(0, event.capacity > 0 ? event.capacity : 0);
+    final remaining = event.seatsLeft.clamp(
+      0,
+      event.capacity > 0 ? event.capacity : 0,
+    );
     final organizer = event.organizerName?.trim().isNotEmpty == true
         ? event.organizerName!
         : 'Organizer';
@@ -63,180 +66,209 @@ class EventFullScreen extends StatelessWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Column(
-                    children: [
-                      _FullHero(
-                        event: event,
-                        onBack: () => targetBack(context, AppRoutes.home),
-                        onShare: () => _share(context),
-                        onCalendar: () => _calendar(context),
-                        onReport: () => context.push(
-                          AppRoutes.reportEventPath(event.id),
+            child: ColoredBox(
+              color: AppColors.white,
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        _FullHero(
+                          event: event,
+                          onBack: () => targetBack(context, AppRoutes.home),
+                          onShare: () => _share(context),
+                          onCalendar: () => _calendar(context),
+                          onReport: () =>
+                              context.push(AppRoutes.reportEventPath(event.id)),
                         ),
-                      ),
-                      Transform.translate(
-                        offset: const Offset(0, -24),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                          decoration: const BoxDecoration(
-                            color: AppColors.white,
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(30),
+                        Transform.translate(
+                          offset: const Offset(0, -24),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                            decoration: const BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(30),
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              TargetReveal(
-                                index: 1,
-                                child: Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    EPPill.full('Full'),
-                                    EPPill.neutral('Free entry'),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              TargetReveal(
-                                index: 2,
-                                child: Text(event.title, style: AppTextStyles.h1),
-                              ),
-                              const SizedBox(height: 18),
-                              TargetReveal(
-                                index: 3,
-                                child: EPDarkCard(
-                                  padding: const EdgeInsets.all(18),
-                                  child: Row(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TargetReveal(
+                                  index: 1,
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
                                     children: [
-                                      SizedBox.square(
-                                        dimension: 62,
-                                        child: TweenAnimationBuilder<double>(
-                                          tween: Tween(
-                                            begin: reduceMotion ? progress : 0,
-                                            end: progress,
-                                          ),
-                                          duration: reduceMotion
-                                              ? Duration.zero
-                                              : const Duration(milliseconds: 1700),
-                                          curve: Curves.easeOutCubic,
-                                          builder: (context, value, child) => Stack(
-                                            alignment: Alignment.center,
-                                            children: [
-                                              SizedBox.expand(
-                                                child: CircularProgressIndicator(
-                                                  value: value,
-                                                  strokeWidth: 6,
-                                                  backgroundColor: Colors.white.withOpacity(0.18),
-                                                  color: AppColors.mint,
+                                      EPPill.full('Full'),
+                                      EPPill.neutral('Free entry'),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                TargetReveal(
+                                  index: 2,
+                                  child: Text(
+                                    event.title,
+                                    style: AppTextStyles.h1,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                TargetReveal(
+                                  index: 3,
+                                  child: EPDarkCard(
+                                    padding: const EdgeInsets.all(18),
+                                    child: Row(
+                                      children: [
+                                        SizedBox.square(
+                                          dimension: 62,
+                                          child: TweenAnimationBuilder<double>(
+                                            tween: Tween(
+                                              begin: reduceMotion
+                                                  ? progress
+                                                  : 0,
+                                              end: progress,
+                                            ),
+                                            duration: reduceMotion
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 1700,
+                                                  ),
+                                            curve: Curves.easeOutCubic,
+                                            builder: (context, value, child) =>
+                                                Stack(
+                                                  alignment: Alignment.center,
+                                                  children: [
+                                                    SizedBox.expand(
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            value: value,
+                                                            strokeWidth: 6,
+                                                            backgroundColor:
+                                                                Colors.white
+                                                                    .withOpacity(
+                                                                      0.18,
+                                                                    ),
+                                                            color:
+                                                                AppColors.mint,
+                                                          ),
+                                                    ),
+                                                    child!,
+                                                  ],
                                                 ),
+                                            child: Text(
+                                              '${(progress * 100).round()}%',
+                                              style: AppTextStyles.label
+                                                  .copyWith(
+                                                    color: AppColors.white,
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '$remaining spots left',
+                                                style: AppTextStyles.h2
+                                                    .copyWith(
+                                                      color: AppColors.white,
+                                                    ),
                                               ),
-                                              child!,
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                '${event.registrationCount} of ${event.capacity} registered',
+                                                style: AppTextStyles.caption
+                                                    .copyWith(
+                                                      color: AppColors.paleMint,
+                                                    ),
+                                              ),
                                             ],
                                           ),
-                                          child: Text(
-                                            '${(progress * 100).round()}%',
-                                            style: AppTextStyles.label.copyWith(
-                                              color: AppColors.white,
-                                            ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                TargetReveal(
+                                  index: 4,
+                                  child: EPCard(
+                                    color: AppColors.accentSoft,
+                                    elevated: false,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Icon(
+                                          Icons.info_outline_rounded,
+                                          color: AppColors.teal,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Registration is closed',
+                                                style: AppTextStyles.title,
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'All seats are taken. New registrations stop when the event is full.',
+                                                style: AppTextStyles.bodyMedium,
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '$remaining spots left',
-                                              style: AppTextStyles.h2.copyWith(
-                                                color: AppColors.white,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                TargetReveal(
+                                  index: 5,
+                                  child: EPCard(
+                                    color: AppColors.mist,
+                                    elevated: false,
+                                    child: Row(
+                                      children: [
+                                        EPAvatar(name: organizer),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                organizer,
+                                                style: AppTextStyles.title,
                                               ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              '${event.registrationCount} of ${event.capacity} registered',
-                                              style: AppTextStyles.caption.copyWith(
-                                                color: AppColors.paleMint,
+                                              Text(
+                                                'Event organizer',
+                                                style: AppTextStyles.caption,
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 16),
-                              TargetReveal(
-                                index: 4,
-                                child: EPCard(
-                                  color: AppColors.accentSoft,
-                                  elevated: false,
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        Icons.info_outline_rounded,
-                                        color: AppColors.teal,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Registration is closed',
-                                              style: AppTextStyles.title,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              'All seats are taken. New registrations stop when the event is full.',
-                                              style: AppTextStyles.bodyMedium,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              TargetReveal(
-                                index: 5,
-                                child: EPCard(
-                                  color: AppColors.mist,
-                                  elevated: false,
-                                  child: Row(
-                                    children: [
-                                      EPAvatar(name: organizer),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(organizer, style: AppTextStyles.title),
-                                            Text('Event organizer', style: AppTextStyles.caption),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -265,6 +297,8 @@ class EventFullScreen extends StatelessWidget {
                     child: EPPrimaryButton(
                       label: 'Registration closed',
                       onPressed: null,
+                      disabledBackgroundColor: AppColors.surfaceMuted,
+                      disabledForegroundColor: AppColors.deepTeal,
                     ),
                   ),
                 ],
@@ -309,7 +343,10 @@ class _FullHero extends StatelessWidget {
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 30,
+                      vertical: 16,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.13),
                       borderRadius: BorderRadius.circular(28),
@@ -374,8 +411,14 @@ class _FullHero extends StatelessWidget {
                     if (value == 'report') onReport();
                   },
                   itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'calendar', child: Text('Add to calendar')),
-                    PopupMenuItem(value: 'report', child: Text('Report this event')),
+                    PopupMenuItem(
+                      value: 'calendar',
+                      child: Text('Add to calendar'),
+                    ),
+                    PopupMenuItem(
+                      value: 'report',
+                      child: Text('Report this event'),
+                    ),
                   ],
                 ),
               ],

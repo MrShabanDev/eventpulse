@@ -28,6 +28,23 @@ void main() {
     expect(count, 1);
   });
 
+  testWidgets('EP button gives press feedback and returns to rest', (tester) async {
+    await tester.pumpWidget(host(Center(
+      child: EPPrimaryButton(label: 'Register', onPressed: () {}),
+    )));
+    final scale = find.descendant(
+      of: find.byType(EPPrimaryButton),
+      matching: find.byType(AnimatedScale),
+    );
+    expect(tester.widget<AnimatedScale>(scale).scale, 1);
+    final gesture = await tester.startGesture(tester.getCenter(find.byType(EPPrimaryButton)));
+    await tester.pump();
+    expect(tester.widget<AnimatedScale>(scale).scale, 0.97);
+    await gesture.up();
+    await tester.pump();
+    expect(tester.widget<AnimatedScale>(scale).scale, 1);
+  });
+
   testWidgets('sticky button shrinks vertically and still supports large text', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,

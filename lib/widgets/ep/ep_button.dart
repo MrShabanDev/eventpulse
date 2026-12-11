@@ -20,6 +20,8 @@ class EPButton extends StatefulWidget {
     this.isLoading = false,
     this.fullWidth = true,
     this.height,
+    this.disabledBackgroundColor,
+    this.disabledForegroundColor,
   });
 
   final String label;
@@ -31,6 +33,11 @@ class EPButton extends StatefulWidget {
   final bool fullWidth;
   final double? height;
 
+  /// Optional opaque, high-contrast treatment for a disabled action.
+  /// Without an override the existing dimmed style remains unchanged.
+  final Color? disabledBackgroundColor;
+  final Color? disabledForegroundColor;
+
   @override
   State<EPButton> createState() => _EPButtonState();
 }
@@ -41,19 +48,25 @@ class _EPButtonState extends State<EPButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.isLoading;
-    final foreground = switch (widget.variant) {
-      EPButtonVariant.primary || EPButtonVariant.danger => AppColors.white,
-      EPButtonVariant.mint => AppColors.abyss,
-      EPButtonVariant.outline || EPButtonVariant.ghost => AppColors.teal,
-    };
-    final gradient = switch (widget.variant) {
-      EPButtonVariant.primary => AppColors.primaryGradient,
-      EPButtonVariant.danger => AppColors.abyssGradient,
-      EPButtonVariant.mint => const LinearGradient(
-        colors: [AppColors.mint, AppColors.paleMint],
-      ),
-      EPButtonVariant.outline || EPButtonVariant.ghost => null,
-    };
+    final useDisabledColors = !enabled && !widget.isLoading &&
+        widget.disabledBackgroundColor != null;
+    final foreground = useDisabledColors
+        ? widget.disabledForegroundColor ?? AppColors.deepTeal
+        : switch (widget.variant) {
+            EPButtonVariant.primary || EPButtonVariant.danger => AppColors.white,
+            EPButtonVariant.mint => AppColors.abyss,
+            EPButtonVariant.outline || EPButtonVariant.ghost => AppColors.teal,
+          };
+    final gradient = useDisabledColors
+        ? null
+        : switch (widget.variant) {
+            EPButtonVariant.primary => AppColors.primaryGradient,
+            EPButtonVariant.danger => AppColors.abyssGradient,
+            EPButtonVariant.mint => const LinearGradient(
+              colors: [AppColors.mint, AppColors.paleMint],
+            ),
+            EPButtonVariant.outline || EPButtonVariant.ghost => null,
+          };
     final border = widget.variant == EPButtonVariant.outline
         ? Border.all(color: AppColors.teal)
         : null;
@@ -108,10 +121,11 @@ class _EPButtonState extends State<EPButton> {
       scale: enabled && _pressed ? 0.97 : 1,
       duration: duration,
       child: Opacity(
-        opacity: enabled || widget.isLoading ? 1 : 0.5,
+        opacity: enabled || widget.isLoading || useDisabledColors ? 1 : 0.5,
         child: Container(
           width: widget.fullWidth ? double.infinity : null,
           decoration: BoxDecoration(
+            color: useDisabledColors ? widget.disabledBackgroundColor : null,
             gradient: gradient,
             border: border,
             borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
@@ -165,6 +179,8 @@ class EPPrimaryButton extends EPButton {
     super.isLoading,
     super.fullWidth,
     super.height,
+    super.disabledBackgroundColor,
+    super.disabledForegroundColor,
   }) : super(variant: EPButtonVariant.primary);
 }
 

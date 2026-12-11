@@ -63,6 +63,7 @@ class AlreadyRegisteredScreen extends ConsumerWidget {
                         icon: usable || checkedIn
                             ? Icons.check_rounded
                             : Icons.info_outline_rounded,
+                        highlighted: usable || checkedIn,
                       ),
                     ),
                   ),

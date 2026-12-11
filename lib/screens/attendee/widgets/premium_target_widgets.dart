@@ -113,10 +113,12 @@ class TargetOrbit extends StatefulWidget {
     super.key,
     required this.icon,
     this.size = 146,
+    this.highlighted = false,
   });
 
   final IconData icon;
   final double size;
+  final bool highlighted;
 
   @override
   State<TargetOrbit> createState() => _TargetOrbitState();
@@ -177,34 +179,60 @@ class _TargetOrbitState extends State<TargetOrbit>
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: widget.size,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) => CustomPaint(
-            key: const ValueKey('target-orbit-paint'),
-            painter: _OrbitPainter(_controller.value),
-            child: child,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [AppColors.emerald.withOpacity(0.16), Colors.transparent],
+            ),
           ),
-          child: Center(
-            child: Container(
-              width: disc,
-              height: disc,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: AppColors.primaryGradient,
-                border: Border.all(
-                  color: AppColors.mint.withOpacity(0.7),
-                  width: 2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.emerald.withOpacity(0.25),
-                    blurRadius: 28,
-                    spreadRadius: 3,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) => CustomPaint(
+                key: const ValueKey('target-orbit-paint'),
+                painter: _OrbitPainter(_controller.value),
+                child: child,
               ),
-              child: Icon(widget.icon, color: AppColors.mint, size: disc * 0.44),
+              child: Center(
+                child: Container(
+                  width: disc,
+                  height: disc,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: widget.highlighted
+                        ? const LinearGradient(
+                            colors: [AppColors.mint, AppColors.aquaMint],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : AppColors.primaryGradient,
+                    border: Border.all(
+                      color:
+                          (widget.highlighted
+                                  ? AppColors.emerald
+                                  : AppColors.mint)
+                              .withOpacity(0.7),
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.emerald.withOpacity(0.25),
+                        blurRadius: 28,
+                        spreadRadius: 3,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    widget.icon,
+                    color: widget.highlighted
+                        ? AppColors.deepTeal
+                        : AppColors.mint,
+                    size: disc * 0.44,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -229,13 +257,43 @@ class _OrbitPainter extends CustomPainter {
     ring.color = AppColors.emerald.withOpacity(0.13);
     canvas.drawCircle(center, shortest * 0.49, ring);
     final angle = phase * 2 * math.pi - math.pi / 2;
-    final point = center + Offset(math.cos(angle), math.sin(angle)) * shortest * 0.40;
+    final point =
+        center + Offset(math.cos(angle), math.sin(angle)) * shortest * 0.40;
     canvas.drawCircle(point, 3.4, Paint()..color = AppColors.emerald);
     canvas.drawCircle(
       center + Offset(-shortest * 0.40, shortest * 0.18),
       2.5,
       Paint()..color = AppColors.teal.withOpacity(0.45),
     );
+    final sparkle = center + Offset(shortest * 0.39, -shortest * 0.23);
+    final star = Path()
+      ..moveTo(sparkle.dx, sparkle.dy - 5)
+      ..quadraticBezierTo(
+        sparkle.dx + 1,
+        sparkle.dy - 1,
+        sparkle.dx + 5,
+        sparkle.dy,
+      )
+      ..quadraticBezierTo(
+        sparkle.dx + 1,
+        sparkle.dy + 1,
+        sparkle.dx,
+        sparkle.dy + 5,
+      )
+      ..quadraticBezierTo(
+        sparkle.dx - 1,
+        sparkle.dy + 1,
+        sparkle.dx - 5,
+        sparkle.dy,
+      )
+      ..quadraticBezierTo(
+        sparkle.dx - 1,
+        sparkle.dy - 1,
+        sparkle.dx,
+        sparkle.dy - 5,
+      )
+      ..close();
+    canvas.drawPath(star, Paint()..color = AppColors.emerald.withOpacity(0.65));
   }
 
   @override
@@ -275,7 +333,10 @@ class TargetHeader extends StatelessWidget {
               ),
               child: const Tooltip(
                 message: 'Back',
-                child: Icon(Icons.arrow_back_rounded, color: AppColors.deepTeal),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.deepTeal,
+                ),
               ),
             ),
           ),
@@ -298,11 +359,7 @@ class TargetHeader extends StatelessWidget {
 
 /// Reusable Drive-inspired event summary for the review and registered states.
 class TargetEventSummary extends StatelessWidget {
-  const TargetEventSummary({
-    super.key,
-    required this.event,
-    this.statusLabel,
-  });
+  const TargetEventSummary({super.key, required this.event, this.statusLabel});
 
   final AppEvent event;
   final String? statusLabel;
@@ -363,7 +420,9 @@ class TargetEventSummary extends StatelessWidget {
                           event.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.h2.copyWith(color: AppColors.white),
+                          style: AppTextStyles.h2.copyWith(
+                            color: AppColors.white,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
