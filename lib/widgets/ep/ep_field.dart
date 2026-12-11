@@ -115,24 +115,29 @@ class EPSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      onTap: onTap,
-      readOnly: readOnly,
-      autofocus: autofocus,
-      style: AppTextStyles.body,
-      decoration: InputDecoration(
-        hintText: hint,
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.teal),
-        suffixIcon: IconButton(
-          tooltip: 'Clear search',
-          icon: const Icon(Icons.clear_rounded, size: 20),
-          onPressed: () {
-            controller.clear();
-            onChanged?.call('');
-          },
+    return Semantics(
+      // The visual hint disappears after typing; retain its purpose for
+      // assistive technology, including callers that search other entities.
+      label: hint,
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        onTap: onTap,
+        readOnly: readOnly,
+        autofocus: autofocus,
+        style: AppTextStyles.body,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.teal),
+          suffixIcon: IconButton(
+            tooltip: 'Clear search',
+            icon: const Icon(Icons.clear_rounded, size: 20),
+            onPressed: () {
+              controller.clear();
+              onChanged?.call('');
+            },
+          ),
         ),
       ),
     );

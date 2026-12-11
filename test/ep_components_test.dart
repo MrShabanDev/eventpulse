@@ -87,6 +87,24 @@ void main() {
     expect(find.byTooltip('Hide password'), findsOneWidget);
   });
 
+  testWidgets('search keeps its context-specific accessible name after typing', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    try {
+      await tester.pumpWidget(host(EPSearchField(
+        controller: controller,
+        hint: 'Search by name or email',
+      )));
+      await tester.enterText(find.byType(TextField), 'Ayesha');
+      await tester.pump();
+      final field = tester.getSemantics(find.byType(TextField)).getSemanticsData();
+      expect('${field.label} ${field.hint}', contains('Search by name or email'));
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('segmented control dispatches selected option', (tester) async {
     var value = 0;
     await tester.pumpWidget(host(EPSegmentedControl(
